@@ -246,9 +246,16 @@ function installPWA() {
 }
 
 // تسجيل Service Worker
+let swReloaded = false;
 function registerSW() {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('service-worker.js').catch(() => {});
+    // لما نسخة جديدة من التطبيق تتحمل، يتم تحديث الصفحة تلقائياً
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (swReloaded) return;
+      swReloaded = true;
+      location.reload();
+    });
   }
 }
 
