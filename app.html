@@ -13,6 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 <div class="browser-header">
@@ -38,13 +39,27 @@
       <span class="status-icons"><span>📶</span><span>📶</span><span>🔋 87%</span></span>
     </div>
 
+    <!-- ===== زرار الرجوع للخلف ===== -->
+    <button id="backBtn" class="back-btn hidden" onclick="goBack()" title="رجوع">→</button>
+
     <!-- ===== شاشة تسجيل الدخول ===== -->
     <div class="screen hidden" id="screen-auth">
       <div class="auth-container">
         <div class="auth-logo">🏪</div>
         <div class="auth-title">إدارة وتوجيه المحل</div>
         <div class="auth-subtitle">سجّل دخولك للبدء</div>
-        <div class="auth-form">
+        <div class="auth-tabs">
+          <button id="tab-login" class="auth-tab active" type="button" onclick="switchAuthTab('login')">تسجيل دخول</button>
+          <button id="tab-register" class="auth-tab" type="button" onclick="switchAuthTab('register')">حساب جديد</button>
+        </div>
+        <div class="auth-form" id="authLoginForm">
+          <input type="email" id="loginEmail" class="auth-input" placeholder="البريد الإلكتروني" onkeypress="if(event.key==='Enter')document.getElementById('loginPassword').focus()">
+          <input type="password" id="loginPassword" class="auth-input" placeholder="كلمة السر" onkeypress="if(event.key==='Enter')doLogin()">
+          <button class="auth-btn" onclick="doLogin()">دخول</button>
+          <div class="or-divider">— أو —</div>
+          <div id="googleBtn" class="google-btn-wrap"></div>
+        </div>
+        <div class="auth-form hidden" id="authRegisterForm">
           <div class="image-upload-wrap" style="justify-content:center;margin-bottom:16px">
             <div class="image-preview image-preview-circle" id="authImagePlaceholder" onclick="document.getElementById('authImageInput').click()">
               <span class="image-placeholder">📷</span>
@@ -52,8 +67,11 @@
             <img id="authImagePreview" class="image-preview-circle-img" style="display:none">
           </div>
           <input type="file" id="authImageInput" accept="image/*" style="display:none" onchange="handleAuthImageUpload(event)">
-          <input type="text" id="authName" class="auth-input" placeholder="اسم المستخدم" onkeypress="if(event.key==='Enter')doLogin()">
-          <button class="auth-btn" onclick="doLogin()">دخول</button>
+          <input type="text" id="regName" class="auth-input" placeholder="الاسم" onkeypress="if(event.key==='Enter')document.getElementById('regEmail').focus()">
+          <input type="email" id="regEmail" class="auth-input" placeholder="البريد الإلكتروني" onkeypress="if(event.key==='Enter')document.getElementById('regPassword').focus()">
+          <input type="password" id="regPassword" class="auth-input" placeholder="كلمة السر" onkeypress="if(event.key==='Enter')document.getElementById('regPhone').focus()">
+          <input type="tel" id="regPhone" class="auth-input" placeholder="رقم الهاتف" onkeypress="if(event.key==='Enter')doRegister()">
+          <button class="auth-btn" onclick="doRegister()">إنشاء الحساب</button>
         </div>
       </div>
     </div>
@@ -72,7 +90,17 @@
             <img id="setupImagePreview" class="image-preview-circle-img" style="display:none">
           </div>
           <input type="file" id="setupImageInput" accept="image/*" style="display:none" onchange="handleSetupImageUpload(event)">
-          <input type="text" id="setupStoreName" class="auth-input" placeholder="اسم المحل" onkeypress="if(event.key==='Enter')completeSetup()">
+          <input type="text" id="setupStoreName" class="auth-input" placeholder="اسم المحل" onkeypress="if(event.key==='Enter')document.getElementById('setupBusinessType').focus()">
+          <select id="setupBusinessType" class="auth-input">
+            <option value="">اختر نوع التجارة</option>
+            <option>مواد منظفات ومطهرات</option>
+            <option>بقالة وسوبر ماركت</option>
+            <option>ملابس وغيرات</option>
+            <option>أدوات منزلية</option>
+            <option>موبايلات وإكسسوارات</option>
+            <option>عطارة</option>
+            <option>أخرى</option>
+          </select>
           <select id="setupCurrency" class="auth-input">
             <option value="ج.م">جنيه مصري (ج.م)</option>
             <option value="ر.س">ريال سعودي (ر.س)</option>
@@ -320,7 +348,7 @@
       <!-- ===== سجل الحركة ===== -->
       <div class="screen hidden" id="screen-movements">
         <div class="appbar">
-          <button class="icon-btn" onclick="showScreen('dashboard')">←</button>
+          <button class="icon-btn" onclick="goBack()">←</button>
           <div class="appbar-title">سجل حركة المخزون</div>
         </div>
         <div class="screen-body">
@@ -338,7 +366,7 @@
       <!-- ===== تفاصيل الصنف ===== -->
       <div class="screen hidden" id="screen-itemdetail">
         <div class="appbar">
-          <button class="icon-btn" onclick="showScreen('inventory')">←</button>
+          <button class="icon-btn" onclick="goBack()">←</button>
           <div class="appbar-title">تفاصيل الصنف</div>
           <div class="appbar-actions">
             <button class="icon-btn" onclick="openEditItem(currentDetailItemId)">✎</button>
@@ -350,15 +378,27 @@
       <!-- ===== الإعدادات ===== -->
       <div class="screen hidden" id="screen-settings">
         <div class="appbar">
-          <button class="icon-btn" onclick="showScreen('dashboard')">←</button>
+          <button class="icon-btn" onclick="goBack()">←</button>
           <div class="appbar-title">الإعدادات</div>
         </div>
         <div class="screen-body">
           <div class="settings-card">
             <div class="settings-section-title">🏪 بيانات المحل</div>
-            <div class="settings-row"><span>اسم المحل</span><input id="setStoreName" value=""></div>
+            <div class="settings-row"><span>اسم المحل</span><input id="setStoreName" value="" onchange="saveStoreSettings()"></div>
             <div class="settings-row"><span>رقم الهاتف</span><input id="setStorePhone" value="01000000000"></div>
-            <div class="settings-row"><span>العملة</span><select id="setCurrency"><option>ج.م</option><option>ر.س</option><option>د.إ</option></select></div>
+            <div class="settings-row"><span>نوع التجارة</span>
+              <select id="setBusinessType" onchange="saveStoreSettings()">
+                <option value="">اختر نوع التجارة</option>
+                <option>مواد منظفات ومطهرات</option>
+                <option>بقالة وسوبر ماركت</option>
+                <option>ملابس وغيرات</option>
+                <option>أدوات منزلية</option>
+                <option>موبايلات وإكسسوارات</option>
+                <option>عطارة</option>
+                <option>أخرى</option>
+              </select>
+            </div>
+            <div class="settings-row"><span>العملة</span><select id="setCurrency" onchange="saveStoreSettings()"><option>ج.م</option><option>ر.س</option><option>د.إ</option><option>ج.أ</option><option>د.ك</option></select></div>
           </div>
           <div class="settings-card">
             <div class="settings-section-title">🎨 المظهر</div>
@@ -512,6 +552,20 @@
     <div class="modal-actions">
       <button class="modal-cancel" onclick="closePaymentModal()">إلغاء</button>
       <button class="modal-confirm" onclick="confirmPayment()">تأكيد الدفعة</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal دين مورد -->
+<div class="modal-overlay hidden" id="debtModalOverlay">
+  <div class="modal">
+    <div class="modal-title">إضافة دين</div>
+    <div id="debtSupplierName" style="font-weight:700;margin-bottom:12px"></div>
+    <div class="form-field"><label>المبلغ *</label><input type="number" id="debtAmount" class="modal-input"></div>
+    <div class="form-field"><label>ملاحظات</label><input type="text" id="debtNotes" class="modal-input"></div>
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeDebtModal()">إلغاء</button>
+      <button class="modal-confirm" onclick="confirmDebt()">تأكيد</button>
     </div>
   </div>
 </div>
