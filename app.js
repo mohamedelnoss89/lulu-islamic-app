@@ -108,7 +108,7 @@ let debtSupplierId = null;
 let navHistory = [];
 let currentScreenName = null;
 let suppressHistoryPush = false;
-const BACK_EXCLUDED = ['dashboard', 'auth', 'setup', 'landing', 'pin'];
+const BACK_EXCLUDED = ['auth', 'setup', 'landing', 'pin'];
 
 // ===== بيانات المستخدم والمحل =====
 let currentUser = null; // { name, image, loginTime }
@@ -692,6 +692,7 @@ function saveItemFromModal() {
       showToast('تم تحديث الصنف: ' + oldName + ' → ' + name);
     }
   }
+  saveData();
   closeItemModal();
   renderInventory(); renderDashboard(); renderRestock();
 }
@@ -823,6 +824,7 @@ function confirmModal() {
     EXPENSES.push({ id: Date.now(), amount, category: cat, desc, time: nowTimeStr() });
     showToast('تمت إضافة المصروف');
   }
+  saveData();
   closeModal(); renderAccounts(); renderDashboard();
 }
 
@@ -885,6 +887,7 @@ function saveSupplierFromModal() {
     if (s) { s.name = name; s.phone = phone; s.address = address; s.notes = notes; }
     showToast('تم تحديث المورد');
   }
+  saveData();
   closeSupplierModal(); renderSuppliers();
 }
 
