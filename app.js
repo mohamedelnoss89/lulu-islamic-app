@@ -13,99 +13,20 @@ const CATEGORIES = [
 
 const EMOJI_OPTIONS = ['🧴','🧼','🚽','👕','🍽️','🪟','🌸','🧹','🧽','🪣','🧯','💧','🧿','📦','⚗️','🧪'];
 
-// ===== بيانات تجريبية =====
-let ITEMS = [
-  { id: 1, name: 'كلور 1 لتر', emoji: '🧴', category: 'sanitary', unit: 'قطعة', balance: 24, minThreshold: 5, targetQty: 30, status: 'active', withdrawalCount: 18, lastMovementDays: 1, costPrice: 8 },
-  { id: 2, name: 'كلور 5 لتر (جركن)', emoji: '🧴', category: 'sanitary', unit: 'جركن', balance: 3, minThreshold: 2, targetQty: 10, status: 'active', withdrawalCount: 12, lastMovementDays: 2, costPrice: 35 },
-  { id: 3, name: 'صابون سائل لليدين', emoji: '🧼', category: 'sanitary', unit: 'عبوة', balance: 0, minThreshold: 5, targetQty: 20, status: 'active', withdrawalCount: 25, lastMovementDays: 0, costPrice: 12 },
-  { id: 4, name: 'مسحوق غسيل اوتوماتيك 3 كجم', emoji: '👕', category: 'laundry', unit: 'كرتونة', balance: 8, minThreshold: 3, targetQty: 15, status: 'active', withdrawalCount: 22, lastMovementDays: 1, costPrice: 95 },
-  { id: 5, name: 'معطر أرضيات 1 لتر', emoji: '🌸', category: 'floors', unit: 'قطعة', balance: 15, minThreshold: 4, targetQty: 20, status: 'active', withdrawalCount: 15, lastMovementDays: 3, costPrice: 18 },
-  { id: 6, name: 'منعم أقمشة 1 لتر', emoji: '👕', category: 'laundry', unit: 'قطعة', balance: 2, minThreshold: 3, targetQty: 12, status: 'active', withdrawalCount: 8, lastMovementDays: 5, costPrice: 22 },
-  { id: 7, name: 'مبيض ملابس 750 مل', emoji: '👕', category: 'laundry', unit: 'قطعة', balance: 11, minThreshold: 4, targetQty: 18, status: 'active', withdrawalCount: 9, lastMovementDays: 4, costPrice: 16 },
-  { id: 8, name: 'خل أبيض 1 لتر', emoji: '🧴', category: 'sanitary', unit: 'قطعة', balance: 0, minThreshold: 5, targetQty: 15, status: 'active', withdrawalCount: 14, lastMovementDays: 1, costPrice: 10 },
-  { id: 9, name: 'صودا كاوية 500 جم', emoji: '🧪', category: 'sanitary', unit: 'عبوة', balance: 6, minThreshold: 2, targetQty: 10, status: 'active', withdrawalCount: 4, lastMovementDays: 45, costPrice: 14 },
-  { id: 10, name: 'إسفنج جلي (عبوة 10)', emoji: '🧽', category: 'dishwashing', unit: 'عبوة', balance: 18, minThreshold: 5, targetQty: 25, status: 'active', withdrawalCount: 20, lastMovementDays: 2, costPrice: 25 },
-  { id: 11, name: 'فرشاة مرحاض', emoji: '🧹', category: 'tools', unit: 'قطعة', balance: 4, minThreshold: 3, targetQty: 10, status: 'active', withdrawalCount: 2, lastMovementDays: 65, costPrice: 18 },
-  { id: 12, name: 'منظف زجاج 500 مل', emoji: '🪟', category: 'glass', unit: 'قطعة', balance: 7, minThreshold: 3, targetQty: 12, status: 'active', withdrawalCount: 7, lastMovementDays: 8, costPrice: 15 },
-  { id: 13, name: 'قفازات مطاطية', emoji: '🧹', category: 'tools', unit: 'قطعة', balance: 0, minThreshold: 4, targetQty: 10, status: 'stopped', withdrawalCount: 0, lastMovementDays: 9999, costPrice: 12 },
-  { id: 14, name: 'أكياس زبالة كبيرة (شيكارة)', emoji: '📦', category: 'other', unit: 'شيكارة', balance: 14, minThreshold: 5, targetQty: 20, status: 'active', withdrawalCount: 30, lastMovementDays: 1, costPrice: 40 },
-  { id: 15, name: 'معطر جو 300 مل', emoji: '🌸', category: 'air', unit: 'قطعة', balance: 9, minThreshold: 4, targetQty: 15, status: 'active', withdrawalCount: 6, lastMovementDays: 12, costPrice: 20 },
-  { id: 16, name: 'برميل منظف أرضيات 25 لتر', emoji: '🧴', category: 'floors', unit: 'برميل', balance: 1, minThreshold: 1, targetQty: 4, status: 'active', withdrawalCount: 3, lastMovementDays: 90, costPrice: 280 },
-];
-
-let SUPPLIERS = [
-  { id: 1, name: 'شركة النظافة الحديثة', phone: '01012345678', address: 'القاهرة - مدينة نصر', totalDue: 4500, totalPaid: 3000, balance: 1500, notes: 'مورد رئيسي' },
-  { id: 2, name: 'مؤسسة البيت السعيد', phone: '01198765432', address: 'الجيزة - الهرم', totalDue: 2200, totalPaid: 2200, balance: 0, notes: '' },
-  { id: 3, name: 'شركة الكيميائية المتقدمة', phone: '01234567890', address: 'الإسكندرية', totalDue: 6800, totalPaid: 4500, balance: 2300, notes: 'كلور ومواد خام' },
-];
-
-let PURCHASES = [
-  { id: 1, supplierId: 1, date: '2025-12-08', lines: [{itemId: 4, qty: 5, unit: 'كرتونة', costPrice: 95, subtotal: 475}], total: 475, paid: 475, remaining: 0, notes: 'تسليم فوري' },
-  { id: 2, supplierId: 3, date: '2025-12-06', lines: [{itemId: 1, qty: 20, unit: 'قطعة', costPrice: 8, subtotal: 160}, {itemId: 2, qty: 3, unit: 'جركن', costPrice: 35, subtotal: 105}], total: 265, paid: 200, remaining: 65, notes: '' },
-];
-
+// ===== بيانات فارغة - المستخدم يملأها =====
+let ITEMS = [];
+let SUPPLIERS = [];
+let PURCHASES = [];
 let MOVEMENTS = [];
 let nextMovementId = 1;
+let REVENUES = [];
+let EXPENSES = [];
+let SALES = [];
+let nextSaleId = 1;
+const HISTORY = [];
 
-// إضافة حركة تجريبية
-function seedMovements() {
-  const types = [
-    { itemId: 1, type: 'addition', qty: 10, daysAgo: 5, source: 'manual' },
-    { itemId: 1, type: 'withdrawal', qty: 2, daysAgo: 1, source: 'manual' },
-    { itemId: 3, type: 'withdrawal', qty: 5, daysAgo: 0, source: 'manual' },
-    { itemId: 4, type: 'purchase', qty: 5, daysAgo: 2, source: 'purchase' },
-    { itemId: 8, type: 'withdrawal', qty: 3, daysAgo: 1, source: 'manual' },
-    { itemId: 10, type: 'withdrawal', qty: 2, daysAgo: 2, source: 'manual' },
-    { itemId: 14, type: 'withdrawal', qty: 4, daysAgo: 1, source: 'manual' },
-    { itemId: 9, type: 'addition', qty: 6, daysAgo: 45, source: 'purchase' },
-  ];
-  types.forEach(m => {
-    const item = ITEMS.find(i => i.id === m.itemId);
-    if (!item) return;
-    const before = Math.max(0, item.balance + (m.type === 'withdrawal' ? m.qty : -m.qty));
-    const after = item.balance;
-    const dt = new Date(Date.now() - m.daysAgo * 86400000);
-    MOVEMENTS.push({
-      id: nextMovementId++,
-      itemId: m.itemId,
-      type: m.type,
-      qty: m.qty,
-      balanceBefore: before,
-      balanceAfter: after,
-      date: dt.toISOString().slice(0,10),
-      time: dt.getHours().toString().padStart(2,'0') + ':' + dt.getMinutes().toString().padStart(2,'0'),
-      source: m.source,
-      isReversed: false,
-      notes: '',
-    });
-  });
-}
-
-let REVENUES = [
-  { id: 1, amount: 350, desc: 'مبيعات نقدية صباحاً', time: '09:15' },
-  { id: 2, amount: 480, desc: 'مبيعات نقدية ظهراً', time: '13:30' },
-  { id: 3, amount: 220, desc: 'مبيعات نقدية مساءً', time: '18:45' },
-];
-let EXPENSES = [
-  { id: 1, amount: 95, category: 'purchase', desc: 'شراء مسحوق غسيل', time: '10:20' },
-  { id: 2, amount: 60, category: 'transport', desc: 'مصروف نقل', time: '11:00' },
-];
-
-// مبيعات
-let SALES = [
-  { id: 1, itemId: 1, qty: 2, unitPrice: 12, total: 24, cost: 16, profit: 8, paymentType: 'cash', customer: '', time: '09:15', notes: '' },
-  { id: 2, itemId: 5, qty: 1, unitPrice: 25, total: 25, cost: 18, profit: 7, paymentType: 'cash', customer: '', time: '13:30', notes: '' },
-  { id: 3, itemId: 10, qty: 3, unitPrice: 30, total: 90, cost: 75, profit: 15, paymentType: 'cash', customer: '', time: '18:45', notes: '' },
-  { id: 4, itemId: 14, qty: 1, unitPrice: 50, total: 50, cost: 40, profit: 10, paymentType: 'credit', customer: 'محل أبو أحمد', time: '16:20', notes: 'آجل' },
-];
-let nextSaleId = 5;
-const HISTORY = [
-  { date: '2025-12-08', rev: 1250, exp: 380, net: 870 },
-  { date: '2025-12-07', rev: 980, exp: 250, net: 730 },
-  { date: '2025-12-06', rev: 1450, exp: 500, net: 950 },
-  { date: '2025-12-05', rev: 720, exp: 180, net: 540 },
-  { date: '2025-12-04', rev: 1180, exp: 320, net: 860 },
-];
+// لا حاجة لـ seedMovements - التطبيق يبدأ فارغاً
+function seedMovements() {}
 
 const FILTERS = [
   { key: 'all', label: 'الكل' },
@@ -142,10 +63,16 @@ let selectedEmoji = '🧴';
 let stocktakeItemId = null;
 let paymentSupplierId = null;
 let purchaseLines = [];
-let nextSupplierId = 4;
-let nextPurchaseId = 3;
-let itemImageData = null; // base64 data URL للصورة المرفوعة
-let deferredPWAInstall = null; // حدث تثبيت PWA
+let nextSupplierId = 1;
+let nextPurchaseId = 1;
+let itemImageData = null;
+let deferredPWAInstall = null;
+
+// ===== بيانات المستخدم والمحل =====
+let currentUser = null; // { name, image, loginTime }
+let storeProfile = null; // { name, image, currency }
+let userDataImage = null; // صورة المستخدم المؤقتة أثناء التسجيل
+let storeImage = null; // صورة المحل المؤقتة أثناء الإعداد
 
 // ===== أدوات =====
 function fmtQty(q) { return q === Math.floor(q) ? q.toString() : q.toFixed(2); }
@@ -726,6 +653,12 @@ function confirmStocktake() {
 // ===== المطلوب =====
 function renderRestock() {
   const items = ITEMS.filter(i => i.status === 'active' && i.balance <= i.minThreshold);
+  // عرض اسم المحل الديناميكي
+  const storeNameEl = document.getElementById('restockStoreName');
+  if (storeNameEl) {
+    const name = storeProfile ? storeProfile.name : 'إدارة وتوجيه المحل';
+    storeNameEl.textContent = '🏪 ' + name;
+  }
   let html = '';
   if (items.length === 0) {
     html = '<div style="text-align:center;padding:40px"><div style="font-size:48px;margin-bottom:12px">✅</div><div style="font-size:18px;color:var(--in-stock);font-weight:700">كل الأصناف متوفرة</div></div>';
@@ -747,7 +680,7 @@ function sendWhatsApp() {
   const customQty = {};
   inputs.forEach(inp => { customQty[inp.dataset.id] = parseFloat(inp.value) || 0; });
   const today = new Date().toLocaleDateString('ar-EG', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
-  let msg = '━━━━━━━━━━━━━━━━━━━━\n📋 كشف المطلوب\n🏪 اللؤلؤة الإسلامية\n📅 ' + today + '\n━━━━━━━━━━━━━━━━━━━━\n\n';
+  let msg = '━━━━━━━━━━━━━━━━━━━━\n📋 كشف المطلوب\n🏪 ' + (storeProfile ? storeProfile.name : 'إدارة وتوجيه المحل') + '\n📅 ' + today + '\n━━━━━━━━━━━━━━━━━━━━\n\n';
   let idx = 1;
   items.forEach(i => {
     const qty = customQty[i.id] || Math.max(0, i.targetQty - i.balance);
@@ -755,7 +688,7 @@ function sendWhatsApp() {
     msg += `${idx}. ${i.name}\n   الكمية: ${fmtQty(qty)} ${i.unit}\n   المتاح: ${fmtQty(i.balance)} ${i.unit}\n\n`;
     idx++;
   });
-  msg += '━━━━━━━━━━━━━━━━━━━━\nعدد الأصناف: ' + (idx-1) + '\n\nتم إنشاء الكشف بواسطة تطبيق اللؤلؤة الإسلامية';
+  msg += '━━━━━━━━━━━━━━━━━━━━\nعدد الأصناف: ' + (idx-1) + '\n\nتم إنشاء الكشف بواسطة تطبيق إدارة وتوجيه المحل';
   showToast('تم تجهيز الكشف');
   setTimeout(() => alert('معاينة رسالة واتساب:\n\n' + msg + '\n\n---\nفي التطبيق الفعلي، تُفتح قائمة مشاركة واتساب مباشرة.'), 200);
 }
@@ -908,7 +841,7 @@ function viewSupplierStatement(id) {
   const s = SUPPLIERS.find(x => x.id === id);
   if (!s) return;
   const purchases = PURCHASES.filter(p => p.supplierId === id);
-  let msg = '━━━━━━━━━━━━━━━━━━━━\n📋 كشف حساب مورد\n🏪 اللؤلؤة الإسلامية\n👤 المورد: ' + s.name + '\n📅 ' + new Date().toLocaleDateString('ar-EG') + '\n━━━━━━━━━━━━━━━━━━━━\n\nإجمالي المستحق: ' + fmtMoney(s.totalDue) + '\nإجمالي المدفوع: ' + fmtMoney(s.totalPaid) + '\nالرصيد المتبقي: ' + fmtMoney(s.balance) + '\n\n━━━ الفواتير ━━━\n';
+  let msg = '━━━━━━━━━━━━━━━━━━━━\n📋 كشف حساب مورد\n🏪 ' + (storeProfile ? storeProfile.name : 'إدارة وتوجيه المحل') + '\n👤 المورد: ' + s.name + '\n📅 ' + new Date().toLocaleDateString('ar-EG') + '\n━━━━━━━━━━━━━━━━━━━━\n\nإجمالي المستحق: ' + fmtMoney(s.totalDue) + '\nإجمالي المدفوع: ' + fmtMoney(s.totalPaid) + '\nالرصيد المتبقي: ' + fmtMoney(s.balance) + '\n\n━━━ الفواتير ━━━\n';
   purchases.forEach(p => { msg += '• ' + p.date + ' - إجمالي: ' + fmtMoney(p.total) + ' (مدفوع: ' + fmtMoney(p.paid) + ')\n'; });
   alert(msg);
 }
@@ -1278,7 +1211,7 @@ function downloadFile(filename, content, type = 'text/plain') {
 
 function exportJSON() {
   const data = {
-    meta: { app: 'اللؤلؤة الإسلامية', version: '1.0.0', date: new Date().toISOString() },
+    meta: { app: 'إدارة وتوجيه المحل', version: '1.0.0', date: new Date().toISOString() },
     items: ITEMS,
     suppliers: SUPPLIERS,
     purchases: PURCHASES,
@@ -1359,6 +1292,173 @@ function updateClock() {
   document.getElementById('statusTime').textContent = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
 }
 
+// ===== تسجيل الدخول + إعداد المحل =====
+function loadUserSession() {
+  const u = localStorage.getItem('currentUser');
+  const s = localStorage.getItem('storeProfile');
+  if (u) currentUser = JSON.parse(u);
+  if (s) storeProfile = JSON.parse(s);
+}
+
+function saveUserSession() {
+  if (currentUser) localStorage.setItem('currentUser', JSON.stringify(currentUser));
+  else localStorage.removeItem('currentUser');
+  if (storeProfile) localStorage.setItem('storeProfile', JSON.stringify(storeProfile));
+}
+
+function isMobile() {
+  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth < 768;
+}
+
+// تحديد الشاشة الأولى المناسبة
+function initApp() {
+  loadUserSession();
+  // إذا لم يسجل دخول → شاشة تسجيل الدخول
+  if (!currentUser) {
+    showAuthScreen();
+    return;
+  }
+  // إذا سجل دخول ولم يُعد المحل → شاشة إعداد المحل
+  if (!storeProfile) {
+    showSetupScreen();
+    return;
+  }
+  // من الموبايل ولم يثبت التطبيق بعد → شاشة landing
+  if (isMobile() && localStorage.getItem('appInstalled') !== '1') {
+    showLandingScreen();
+    return;
+  }
+  // إلّا افتح التطبيق
+  showScreen('dashboard');
+}
+
+function showAuthScreen() {
+  userDataImage = null;
+  document.getElementById('authImagePreview').src = '';
+  document.getElementById('authImagePreview').style.display = 'none';
+  document.getElementById('authImagePlaceholder').style.display = 'flex';
+  document.getElementById('authName').value = '';
+  document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+  document.getElementById('screen-auth').classList.remove('hidden');
+}
+
+function handleAuthImageUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) { showToast('اختر ملف صورة'); return; }
+  if (file.size > 2 * 1024 * 1024) { showToast('الصورة كبيرة - حد أقصى 2 ميجا'); return; }
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    userDataImage = e.target.result;
+    const img = document.getElementById('authImagePreview');
+    img.src = userDataImage;
+    img.style.display = 'block';
+    document.getElementById('authImagePlaceholder').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+function doLogin() {
+  const name = document.getElementById('authName').value.trim();
+  if (!name) { showToast('أدخل اسم المستخدم'); return; }
+  currentUser = { name, image: userDataImage, loginTime: new Date().toISOString() };
+  saveUserSession();
+  showToast('مرحباً ' + name);
+  initApp();
+}
+
+function showSetupScreen() {
+  storeImage = null;
+  document.getElementById('setupImagePreview').src = '';
+  document.getElementById('setupImagePreview').style.display = 'none';
+  document.getElementById('setupImagePlaceholder').style.display = 'flex';
+  document.getElementById('setupStoreName').value = '';
+  document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+  document.getElementById('screen-setup').classList.remove('hidden');
+}
+
+function handleSetupImageUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) { showToast('اختر ملف صورة'); return; }
+  if (file.size > 2 * 1024 * 1024) { showToast('الصورة كبيرة'); return; }
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    storeImage = e.target.result;
+    const img = document.getElementById('setupImagePreview');
+    img.src = storeImage;
+    img.style.display = 'block';
+    document.getElementById('setupImagePlaceholder').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+function completeSetup() {
+  const name = document.getElementById('setupStoreName').value.trim();
+  if (!name) { showToast('أدخل اسم المحل'); return; }
+  const currency = document.getElementById('setupCurrency').value;
+  storeProfile = { name, image: storeImage, currency, createdAt: new Date().toISOString() };
+  saveUserSession();
+  showToast('تم إعداد المحل: ' + name);
+  // تحديث اسم المحل في كل الإعدادات
+  updateStoreNameEverywhere();
+  showScreen('dashboard');
+}
+
+function updateStoreNameEverywhere() {
+  if (!storeProfile) return;
+  // تحديث عنوان التطبيق
+  document.querySelectorAll('.appbar-title').forEach(el => {
+    if (el.textContent === 'إدارة وتوجيه المحل') {
+      // لا نغير الشاشات الفرعية
+    }
+  });
+  // تحديث اسم المحل في الإعدادات
+  const storeNameInput = document.getElementById('setStoreName');
+  if (storeNameInput) storeNameInput.value = storeProfile.name;
+}
+
+function logout() {
+  if (!confirm('هل تريد تسجيل الخروج؟')) return;
+  currentUser = null;
+  saveUserSession();
+  showToast('تم تسجيل الخروج');
+  showAuthScreen();
+}
+
+function showLandingScreen() {
+  document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+  document.getElementById('screen-landing').classList.remove('hidden');
+  // عرض اسم المحل في الـ landing
+  const nameEl = document.getElementById('landingStoreName');
+  if (nameEl && storeProfile) nameEl.textContent = storeProfile.name;
+  const imgEl = document.getElementById('landingStoreImg');
+  if (imgEl && storeProfile && storeProfile.image) {
+    imgEl.src = storeProfile.image;
+    imgEl.style.display = 'block';
+  }
+}
+
+function enterApp() {
+  localStorage.setItem('appInstalled', '1');
+  showScreen('dashboard');
+}
+
+function downloadApp() {
+  if (deferredPWAInstall) {
+    deferredPWAInstall.prompt();
+    deferredPWAInstall.userChoice.then((choice) => {
+      if (choice.outcome === 'accepted') {
+        showToast('جارٍ التثبيت...');
+        localStorage.setItem('appInstalled', '1');
+      }
+      deferredPWAInstall = null;
+    });
+  } else {
+    showToast('من قائمة المتصفح اختر "إضافة إلى الشاشة الرئيسية"');
+  }
+}
+
 // ===== التهيئة =====
 document.addEventListener('DOMContentLoaded', () => {
   seedMovements();
@@ -1373,6 +1473,8 @@ document.addEventListener('DOMContentLoaded', () => {
   renderRestock();
   renderAccounts();
   renderSales();
+  // بدء التطبيق من الشاشة المناسبة
+  initApp();
 
   document.getElementById('searchInput').addEventListener('input', (e) => { currentSearch = e.target.value; renderInventory(); });
   document.getElementById('modalAmount').addEventListener('keypress', (e) => { if (e.key === 'Enter') document.getElementById('modalDesc').focus(); });

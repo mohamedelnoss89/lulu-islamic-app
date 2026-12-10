@@ -402,6 +402,132 @@ body.dark-mode { background: linear-gradient(135deg, #0a0e14 0%, #161b26 100%); 
 .detail-cell-value { font-size: 14px; font-weight: 700; margin-top: 2px; }
 .detail-actions { display: flex; gap: 6px; margin-bottom: 12px; }
 
+/* ===== شاشات تسجيل الدخول / الإعداد / Landing ===== */
+.auth-container, .landing-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 24px;
+  text-align: center;
+  background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+  color: white;
+  overflow-y: auto;
+}
+.auth-logo, .landing-logo {
+  font-size: 64px;
+  margin-bottom: 16px;
+}
+.landing-logo img { width: 100px; height: 100px; border-radius: 24px; object-fit: cover; }
+.auth-title, .landing-title {
+  font-size: 24px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.auth-subtitle, .landing-subtitle {
+  font-size: 14px;
+  opacity: 0.9;
+  margin-bottom: 24px;
+}
+.auth-form {
+  width: 100%;
+  max-width: 320px;
+  background: white;
+  padding: 20px;
+  border-radius: 16px;
+  color: var(--text-primary);
+}
+.auth-input {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-variant);
+  font-family: 'Cairo', sans-serif;
+  font-size: 15px;
+  margin-bottom: 12px;
+  text-align: right;
+  color: var(--text-primary);
+}
+.auth-input:focus { border-color: var(--primary); outline: none; background: white; }
+.auth-btn {
+  width: 100%;
+  padding: 14px;
+  border-radius: 10px;
+  border: none;
+  background: var(--primary);
+  color: white;
+  font-family: 'Cairo', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.auth-btn:hover { background: var(--primary-dark); }
+
+.image-preview-circle {
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  border: 2px dashed var(--border);
+  background: var(--surface-variant);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  overflow: hidden;
+  margin: 0 auto;
+}
+.image-preview-circle-img {
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin: 0 auto;
+}
+
+/* Landing */
+.landing-actions {
+  width: 100%;
+  max-width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.landing-btn {
+  background: white;
+  color: var(--primary);
+  border: none;
+  padding: 16px;
+  border-radius: 14px;
+  font-family: 'Cairo', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.landing-btn:hover { transform: translateY(-2px); }
+.landing-btn.landing-download { background: white; color: var(--primary); }
+.landing-btn.landing-open { background: rgba(255,255,255,0.2); color: white; border: 1px solid white; }
+.landing-features {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+  max-width: 320px;
+}
+.landing-feature {
+  background: rgba(255,255,255,0.15);
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  text-align: center;
+}
+
 /* PIN */
 .pin-container { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; background: var(--bg); }
 .pin-icon { font-size: 56px; margin-bottom: 12px; }

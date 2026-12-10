@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#2196F3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="اللؤلؤة الإسلامية">
-<title>اللؤلؤة الإسلامية - إدارة محل المنظفات</title>
+<meta name="apple-mobile-web-app-title" content="إدارة وتوجيه المحل">
+<title>إدارة وتوجيه المحل</title>
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,10 +16,10 @@
 </head>
 <body>
 <div class="browser-header">
-  <div class="browser-title">معاينة تطبيق اللؤلؤة الإسلامية — نسخة ويب تفاعلية</div>
-  <div class="browser-hint">التطبيق الأصلي Flutter لأندرويد. هذه محاكاة ويب للمعاينة فقط.</div>
+  <div class="browser-title">إدارة وتوجيه المحل — تطبيق إدارة المحلات</div>
+  <div class="browser-hint">يعمل بدون إنترنت — قابل للتثبيت على الموبايل</div>
   <div class="browser-actions">
-    <button class="install-btn" id="pwaInstallBtn" onclick="installPWA()" style="display:none">
+    <button class="install-btn" id="pwaInstallBtn" onclick="downloadApp()" style="display:none">
       ⬇️ تثبيت التطبيق
     </button>
     <a class="install-btn apk-btn" href="mokhazny-source.zip" download>
@@ -38,11 +38,86 @@
       <span class="status-icons"><span>📶</span><span>📶</span><span>🔋 87%</span></span>
     </div>
 
+    <!-- ===== شاشة تسجيل الدخول ===== -->
+    <div class="screen hidden" id="screen-auth">
+      <div class="auth-container">
+        <div class="auth-logo">🏪</div>
+        <div class="auth-title">إدارة وتوجيه المحل</div>
+        <div class="auth-subtitle">سجّل دخولك للبدء</div>
+        <div class="auth-form">
+          <div class="image-upload-wrap" style="justify-content:center;margin-bottom:16px">
+            <div class="image-preview image-preview-circle" id="authImagePlaceholder" onclick="document.getElementById('authImageInput').click()">
+              <span class="image-placeholder">📷</span>
+            </div>
+            <img id="authImagePreview" class="image-preview-circle-img" style="display:none">
+          </div>
+          <input type="file" id="authImageInput" accept="image/*" style="display:none" onchange="handleAuthImageUpload(event)">
+          <input type="text" id="authName" class="auth-input" placeholder="اسم المستخدم" onkeypress="if(event.key==='Enter')doLogin()">
+          <button class="auth-btn" onclick="doLogin()">دخول</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== شاشة إعداد المحل ===== -->
+    <div class="screen hidden" id="screen-setup">
+      <div class="auth-container">
+        <div class="auth-logo">⚙️</div>
+        <div class="auth-title">إعداد المحل</div>
+        <div class="auth-subtitle">أدخل بيانات محلك للبدء</div>
+        <div class="auth-form">
+          <div class="image-upload-wrap" style="justify-content:center;margin-bottom:16px">
+            <div class="image-preview image-preview-circle" id="setupImagePlaceholder" onclick="document.getElementById('setupImageInput').click()">
+              <span class="image-placeholder">🏪</span>
+            </div>
+            <img id="setupImagePreview" class="image-preview-circle-img" style="display:none">
+          </div>
+          <input type="file" id="setupImageInput" accept="image/*" style="display:none" onchange="handleSetupImageUpload(event)">
+          <input type="text" id="setupStoreName" class="auth-input" placeholder="اسم المحل" onkeypress="if(event.key==='Enter')completeSetup()">
+          <select id="setupCurrency" class="auth-input">
+            <option value="ج.م">جنيه مصري (ج.م)</option>
+            <option value="ر.س">ريال سعودي (ر.س)</option>
+            <option value="د.إ">درهم إماراتي (د.إ)</option>
+            <option value="ج.أ">دينار جزائري (ج.أ)</option>
+            <option value="د.ك">دينار كويتي (د.ك)</option>
+          </select>
+          <button class="auth-btn" onclick="completeSetup()">حفظ والبدء</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== شاشة Landing للموبايل ===== -->
+    <div class="screen hidden" id="screen-landing">
+      <div class="landing-container">
+        <img id="landingStoreImg" class="landing-logo" style="display:none">
+        <div class="landing-logo landing-logo-emoji" id="landingLogoEmoji">🏪</div>
+        <div class="landing-title" id="landingStoreName">إدارة وتوجيه المحل</div>
+        <div class="landing-subtitle">تطبيق إدارة المحلات — مخزون، مبيعات، حسابات، موردين</div>
+        <div class="landing-actions">
+          <button class="landing-btn landing-download" onclick="downloadApp()">
+            <span style="font-size:28px">⬇️</span>
+            <span>تحميل التطبيق على الموبايل</span>
+          </button>
+          <button class="landing-btn landing-open" onclick="enterApp()">
+            <span style="font-size:24px">▶️</span>
+            <span>فتح التطبيق الآن</span>
+          </button>
+        </div>
+        <div class="landing-features">
+          <div class="landing-feature">📦 إدارة المخزون</div>
+          <div class="landing-feature">🛒 تسجيل المبيعات</div>
+          <div class="landing-feature">💼 الحسابات اليومية</div>
+          <div class="landing-feature">👥 الموردون والديون</div>
+          <div class="landing-feature">📊 التقارير</div>
+          <div class="landing-feature">🔒 يعمل بدون إنترنت</div>
+        </div>
+      </div>
+    </div>
+
     <!-- ===== شاشة قفل PIN ===== -->
     <div class="screen hidden" id="screen-pin">
       <div class="pin-container">
         <div class="pin-icon">🔒</div>
-        <div class="pin-title">اللؤلؤة الإسلامية</div>
+        <div class="pin-title">إدارة وتوجيه المحل</div>
         <div class="pin-subtitle">أدخل الرقم السري</div>
         <div class="pin-dots" id="pinDots">
           <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
@@ -57,7 +132,7 @@
       <!-- ===== الرئيسية ===== -->
       <div class="screen" id="screen-dashboard">
         <div class="appbar">
-          <div class="appbar-title">اللؤلؤة الإسلامية</div>
+          <div class="appbar-title">إدارة وتوجيه المحل</div>
           <div class="appbar-actions">
             <button class="icon-btn" onclick="toggleTheme()" title="الوضع الليلي" id="themeBtn">🌙</button>
             <button class="icon-btn" onclick="showScreen('reports')" title="التقارير">📊</button>
@@ -137,7 +212,7 @@
         </div>
         <div class="screen-body">
           <div class="restock-header">
-            <div class="restock-store">🏪 اللؤلؤة الإسلامية</div>
+            <div class="restock-store" id="restockStoreName">🏪 </div>
             <div class="restock-date" id="restockDate"></div>
             <div class="restock-hint">الأصناف التالية وصلت للحد الأدنى. عدّل الكميات ثم شارك الكشف.</div>
           </div>
@@ -281,7 +356,7 @@
         <div class="screen-body">
           <div class="settings-card">
             <div class="settings-section-title">🏪 بيانات المحل</div>
-            <div class="settings-row"><span>اسم المحل</span><input id="setStoreName" value="اللؤلؤة الإسلامية"></div>
+            <div class="settings-row"><span>اسم المحل</span><input id="setStoreName" value=""></div>
             <div class="settings-row"><span>رقم الهاتف</span><input id="setStorePhone" value="01000000000"></div>
             <div class="settings-row"><span>العملة</span><select id="setCurrency"><option>ج.م</option><option>ر.س</option><option>د.إ</option></select></div>
           </div>
@@ -306,7 +381,7 @@
           </div>
           <div class="settings-card">
             <div class="settings-section-title">ℹ️ معلومات التطبيق</div>
-            <div class="settings-row"><span>الاسم</span><span>اللؤلؤة الإسلامية</span></div>
+            <div class="settings-row"><span>الاسم</span><span>إدارة وتوجيه المحل</span></div>
             <div class="settings-row"><span>الإصدار</span><span>1.0.0</span></div>
             <div class="settings-row"><span>قاعدة البيانات</span><span>SQLite v1</span></div>
           </div>
