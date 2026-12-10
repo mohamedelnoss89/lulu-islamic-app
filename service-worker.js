@@ -1,10 +1,11 @@
-// Service Worker - اللؤلؤة الإسلامية
-// تخزين مؤقت للعمل offline
-const CACHE_NAME = 'lulu-islamic-v3';
+// Service Worker - إدارة وتوجيه المحل
+const CACHE_NAME = 'store-mgmt-v1';
 const ASSETS = [
   './',
   './index.html',
+  './app.html',
   './styles.css',
+  './landing.css',
   './app.js',
   './manifest.json',
 ];
