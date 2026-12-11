@@ -514,6 +514,7 @@ function adjustItem(id, delta) {
   if (newBalance < 0) { showToast('لا يمكن خصم كمية أكبر من المتاح'); return; }
   recordMovement(id, delta > 0 ? 'addition' : 'withdrawal', Math.abs(delta), 'manual');
   showToast(`${delta > 0 ? 'تمت الإضافة' : 'تم السحب'}: ${item.name}`);
+  saveData();
   renderInventory(); renderDashboard(); renderRestock();
 }
 function adjustItemCustom(id) {
@@ -684,6 +685,7 @@ function deleteItemFromModal() {
   PURCHASES.forEach(p => { p.lines = p.lines.filter(l => l.itemId !== editingItemId); });
   showToast('تم حذف الصنف: ' + item.name);
   closeItemModal();
+  saveData();
   renderInventory(); renderDashboard(); renderRestock(); renderAccounts(); renderSales();
 }
 
@@ -699,6 +701,7 @@ function deleteSupplierFromModal() {
   PURCHASES = PURCHASES.filter(p => p.supplierId !== editingSupplierId);
   showToast('تم حذف المورد: ' + supplier.name);
   closeSupplierModal();
+  saveData();
   renderSuppliers();
 }
 
@@ -760,6 +763,7 @@ function confirmStocktake() {
   recordMovement(item.id, 'stocktaking', newQty, 'stocktaking', reason || 'تسوية جرد');
   showToast('تمت التسوية: ' + fmtQty(item.balance) + ' ' + item.unit);
   closeStocktakeModal();
+  saveData();
   renderInventory(); renderDashboard(); renderRestock();
   if (currentDetailItemId === item.id) openItemDetail(item.id);
 }
