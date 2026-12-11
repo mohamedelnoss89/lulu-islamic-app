@@ -1506,6 +1506,38 @@ function skipInstall() {
   initApp();
 }
 
+// شاشة تنزيل التطبيق
+function showDownloadScreen() {
+  document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+  document.getElementById('screen-download').classList.remove('hidden');
+  // رابط APK: على دومين الموقع الرسمي نستخدم نسخة الدومين نفسه (أسرع)، وغير ذلك نسخة GitHub Releases
+  const apkBtn = document.getElementById('apkDownloadBtn');
+  if (apkBtn) {
+    apkBtn.href = apkDownloadUrl();
+  }
+  // لو مفيش دعم تثبيت تلقائي في المتصفح → اعرض تعليمات التثبيت اليدوي
+  setTimeout(() => {
+    if (!deferredPWAInstall) {
+      const hint = document.getElementById('installHint');
+      if (hint) hint.style.display = 'block';
+    }
+  }, 1200);
+}
+
+// رابط تنزيل ملف الـ APK
+function apkDownloadUrl() {
+  const onOptiDomain = location.hostname.includes('optigroup') || location.hostname.includes('opti-group');
+  return onOptiDomain
+    ? '/mokhazny.apk'
+    : 'https://github.com/mohamedelnoss89/lulu-islamic-app/releases/download/apk-latest/mokhazny.apk';
+}
+
+// المتابعة بدون تثبيت (للمتصفحات غير الداعمة)
+function skipInstall() {
+  localStorage.setItem('appDownloaded_v2', '1');
+  initApp();
+}
+
 function showAuthScreen() {
   userDataImage = null;
   document.getElementById('authImagePreview').src = '';

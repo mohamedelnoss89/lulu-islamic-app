@@ -1,0 +1,48 @@
+plugins {
+    id 'com.android.application'
+}
+
+// البحث عن الـ keystore المشترك في أكثر من مكان محتمل
+def ks = file('../ci/mokhazny-release.keystore')
+if (!ks.exists()) {
+    ks = file('../../lulu-islamic-app/ci/mokhazny-release.keystore')
+}
+
+android {
+    namespace 'com.mokhazny.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.mokhazny.app'
+        minSdk 21
+        targetSdk 34
+        versionCode 10
+        versionName '1.4.3'
+    }
+
+    signingConfigs {
+        release {
+            storeFile ks
+            storePassword 'mokhazny2026'
+            keyAlias 'mokhazny'
+            keyPassword 'mokhazny2026'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
