@@ -156,7 +156,14 @@ function showToast(msg) {
 }
 
 function nowDateStr() { return new Date().toISOString().slice(0,10); }
-function nowTimeStr() { const d = new Date(); return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0'); }
+function nowTimeStr() {
+  const d = new Date();
+  let h = d.getHours();
+  const m = d.getMinutes().toString().padStart(2,'0');
+  const ampm = h >= 12 ? 'م' : 'ص';
+  h = h % 12 || 12;
+  return h.toString().padStart(2,'0') + ':' + m + ' ' + ampm;
+}
 
 // ===== تسجيل حركة =====
 function recordMovement(itemId, type, qty, source = 'manual', notes = '') {
@@ -188,12 +195,17 @@ function recordMovement(itemId, type, qty, source = 'manual', notes = '') {
 }
 
 // ===== تبديل الشاشات =====
+const PERSIST_SCREENS = ['dashboard','inventory','restock','accounts','suppliers','purchases','reports','movements','sales','settings','itemdetail'];
 function showScreen(name) {
   // حفظ تاريخ التنقل لزرار الرجوع
   if (!suppressHistoryPush && currentScreenName && currentScreenName !== name) navHistory.push(currentScreenName);
   if (navHistory.length > 30) navHistory.shift();
   suppressHistoryPush = false;
   currentScreenName = name;
+  // حفظ الشاشة الحالية للـ refresh (فقط الشاشات الرئيسية)
+  if (PERSIST_SCREENS.includes(name)) {
+    try { localStorage.setItem('lastScreen', name); } catch(e) {}
+  }
   document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
   const el = document.getElementById('screen-' + name);
   if (el) el.classList.remove('hidden');
@@ -387,7 +399,9 @@ function renderDashboard() {
   document.getElementById('netValue').textContent = fmtMoney(net);
 
   let alertsHtml = '';
-  if (outItems.length === 0 && lowItems.length === 0) {
+  if (ITEMS.length === 0) {
+    alertsHtml = `<div class="alert-card" style="background:var(--surface-variant);border-color:var(--border)"><div class="alert-header" style="color:var(--text-secondary)">📭 لا توجد أصناف بعد</div><div style="font-size:12px;color:var(--text-secondary)">أضف أصناف من شاشة المخزن للبدء</div></div>`;
+  } else if (outItems.length === 0 && lowItems.length === 0) {
     alertsHtml = `<div class="alert-card" style="background:var(--in-stock-bg);border-color:rgba(46,125,50,0.3)"><div class="alert-header" style="color:var(--in-stock)">✅ كل الأصناف في حالة جيدة</div></div>`;
   } else {
     if (outItems.length > 0) {
@@ -779,7 +793,11 @@ function renderRestock() {
   }
   let html = '';
   if (items.length === 0) {
-    html = '<div style="text-align:center;padding:40px"><div style="font-size:48px;margin-bottom:12px">✅</div><div style="font-size:18px;color:var(--in-stock);font-weight:700">كل الأصناف متوفرة</div></div>';
+    if (ITEMS.length === 0) {
+      html = '<div style="text-align:center;padding:40px"><div style="font-size:48px;margin-bottom:12px">📭</div><div style="font-size:18px;color:var(--text-secondary);font-weight:700">لا توجد أصناف بعد</div><div style="font-size:13px;color:var(--text-hint);margin-top:8px">أضف أصناف من شاشة المخزن</div></div>';
+    } else {
+      html = '<div style="text-align:center;padding:40px"><div style="font-size:48px;margin-bottom:12px">✅</div><div style="font-size:18px;color:var(--in-stock);font-weight:700">كل الأصناف متوفرة</div><div style="font-size:13px;color:var(--text-secondary);margin-top:8px">لا توجد أصناف تحتاج إعادة طلب</div></div>';
+    }
   } else {
     items.forEach((i, idx) => {
       const suggested = Math.max(0, i.targetQty - i.balance);
@@ -807,8 +825,33 @@ function sendWhatsApp() {
     idx++;
   });
   msg += '━━━━━━━━━━━━━━━━━━━━\nعدد الأصناف: ' + (idx-1) + '\n\nتم إنشاء الكشف بواسطة تطبيق إدارة وتوجيه المحل';
-  showToast('تم تجهيز الكشف');
-  setTimeout(() => alert('معاينة رسالة واتساب:\n\n' + msg + '\n\n---\nفي التطبيق الفعلي، تُفتح قائمة مشاركة واتساب مباشرة.'), 200);
+
+  // إرسال عبر واتساب برقم المستخدم
+  const userPhone = (currentUser && currentUser.phone) || (storeProfile && storeProfile.phone) || '';
+  if (userPhone) {
+    // تنظيف الرقم (إزالة كل ما ليس رقماً)
+    let cleanPhone = userPhone.replace(/[^0-9]/g, '');
+    // لو يبدأ بـ 0، نستبدله بـ 2 (لمصر) أو 20 (لكود مصر الكامل)
+    if (cleanPhone.startsWith('0')) {
+      cleanPhone = '2' + cleanPhone;  // 20 للمصر، لكن 2 + 01xxxxxxxxx = 201xxxxxxxxx
+    } else if (!cleanPhone.startsWith('20')) {
+      cleanPhone = '20' + cleanPhone;
+    }
+    // فتح واتساب برقم المستخدم
+    const whatsappUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
+    window.open(whatsappUrl, '_blank');
+    showToast('تم فتح واتساب برقمك');
+  } else {
+    // لو مفيش رقم، استخدم Share API
+    if (navigator.share) {
+      navigator.share({ text: msg, title: 'كشف المطلوب' }).then(() => {
+        showToast('تم إرسال الكشف');
+      }).catch(() => {});
+    } else {
+      showToast('أضف رقم هاتف في بياناتك أولاً');
+      setTimeout(() => alert('معاينة رسالة واتساب:\n\n' + msg), 200);
+    }
+  }
 }
 
 // ===== الحسابات =====
@@ -831,9 +874,9 @@ function renderAccounts() {
     <div class="summary-row"><span>إجمالي المصروفات</span><span class="value" style="color:var(--expense)">${fmtMoney(exp)}</span></div>
     <div class="summary-row"><span>صافي الدرج</span><span class="value" style="color:${net>=0?'var(--primary)':'var(--expense)'}">${fmtMoney(net)}</span></div>
   `;
-  document.getElementById('revenuesList').innerHTML = REVENUES.length === 0 ? '<div class="alert-card" style="background:var(--surface)">لا توجد إيرادات</div>' : REVENUES.map(r => `<div class="txn-item txn-rev"><div class="txn-info"><div class="txn-desc">${r.desc}</div><div class="txn-sub">${r.time}</div></div><span class="txn-amount">${fmtMoney(r.amount)}</span></div>`).join('');
+  document.getElementById('revenuesList').innerHTML = REVENUES.length === 0 ? '<div class="alert-card" style="background:var(--surface)">لا توجد إيرادات</div>' : REVENUES.map(r => `<div class="txn-item txn-rev"><div class="txn-info"><div class="txn-desc">${r.desc}</div><div class="txn-sub">${r.time}</div></div><div style="display:flex;align-items:center;gap:8px"><span class="txn-amount">${fmtMoney(r.amount)}</span><button class="edit-icon-btn" onclick="deleteRevenue(${r.id})" title="حذف" style="width:28px;height:28px;border-radius:6px">🗑️</button></div></div>`).join('');
   const catLabels = { purchase:'شراء بضاعة', utilities:'كهرباء ومياه', rent:'إيجار', wages:'أجور', transport:'نقل ومواصلات', other:'مصروفات أخرى' };
-  document.getElementById('expensesList').innerHTML = EXPENSES.length === 0 ? '<div class="alert-card" style="background:var(--surface)">لا توجد مصروفات</div>' : EXPENSES.map(e => `<div class="txn-item txn-exp"><div class="txn-info"><div class="txn-desc">${e.desc || catLabels[e.category]}</div><div class="txn-sub">${catLabels[e.category]} - ${e.time}</div></div><span class="txn-amount">${fmtMoney(e.amount)}</span></div>`).join('');
+  document.getElementById('expensesList').innerHTML = EXPENSES.length === 0 ? '<div class="alert-card" style="background:var(--surface)">لا توجد مصروفات</div>' : EXPENSES.map(e => `<div class="txn-item txn-exp"><div class="txn-info"><div class="txn-desc">${e.desc || catLabels[e.category]}</div><div class="txn-sub">${catLabels[e.category]} - ${e.time}</div></div><div style="display:flex;align-items:center;gap:8px"><span class="txn-amount">${fmtMoney(e.amount)}</span><button class="edit-icon-btn" onclick="deleteExpense(${e.id})" title="حذف" style="width:28px;height:28px;border-radius:6px">🗑️</button></div></div>`).join('');
   document.getElementById('historyList').innerHTML = HISTORY.map(h => {
     const d = new Date(h.date).toLocaleDateString('ar-EG', { weekday:'long', day:'numeric', month:'long' });
     return `<div class="history-item"><div><div class="history-date">${d}</div><div class="history-sub">إيراد: ${fmtNumber(h.rev)} | مصروف: ${fmtNumber(h.exp)}</div></div><div class="history-net" style="color:${h.net>=0?'var(--primary)':'var(--expense)'}">${fmtMoney(h.net)}</div></div>`;
@@ -871,6 +914,39 @@ function confirmModal() {
   }
   saveData();
   closeModal(); renderAccounts(); renderDashboard();
+}
+
+// حذف إيراد
+function deleteRevenue(id) {
+  if (!confirm('حذف هذا الإيراد؟')) return;
+  REVENUES = REVENUES.filter(r => r.id !== id);
+  saveData();
+  renderAccounts(); renderDashboard();
+  showToast('تم حذف الإيراد');
+}
+// حذف مصروف
+function deleteExpense(id) {
+  if (!confirm('حذف هذا المصروف؟')) return;
+  EXPENSES = EXPENSES.filter(e => e.id !== id);
+  saveData();
+  renderAccounts(); renderDashboard();
+  showToast('تم حذف المصروف');
+}
+// حذف بيع
+function deleteSale(id) {
+  if (!confirm('حذف هذا البيع؟')) return;
+  SALES = SALES.filter(s => s.id !== id);
+  saveData();
+  renderSales(); renderDashboard(); renderAccounts();
+  showToast('تم حذف البيع');
+}
+// حذف فاتورة شراء
+function deletePurchase(id) {
+  if (!confirm('حذف هذه الفاتورة؟')) return;
+  PURCHASES = PURCHASES.filter(p => p.id !== id);
+  saveData();
+  renderPurchases(); renderDashboard(); renderAccounts();
+  showToast('تم حذف الفاتورة');
 }
 
 // ===== الموردون =====
@@ -1005,6 +1081,7 @@ function renderPurchases() {
       </div>
       <div class="purchase-amounts"><span class="total">الإجمالي: ${fmtMoney(p.total)}</span><span class="remaining">متبقي: ${fmtMoney(p.remaining)}</span></div>
       <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">بنود: ${p.lines.length} | مدفوع: ${fmtMoney(p.paid)}</div>
+      <button class="edit-icon-btn" onclick="deletePurchase(${p.id})" title="حذف" style="width:28px;height:28px;border-radius:6px;margin-top:8px">🗑️ حذف الفاتورة</button>
     </div>`;
   }).reverse().join('');
 }
@@ -1148,6 +1225,7 @@ function renderSales() {
           </div>
           <div style="text-align:left">
             <div class="sale-item-amount">${fmtMoney(s.total)}</div>
+            <button class="edit-icon-btn" onclick="deleteSale(${s.id})" title="حذف" style="width:28px;height:28px;border-radius:6px;margin-top:4px">🗑️</button>
           </div>
         </div>`;
       }).join('');
@@ -1541,8 +1619,13 @@ function initApp() {
     showSetupScreen();
     return;
   }
-  // افتح التطبيق مباشرة
-  showScreen('dashboard');
+  // افتح التطبيق - استرجاع الصفحة المحفوظة أو dashboard
+  const lastScreen = localStorage.getItem('lastScreen');
+  if (lastScreen && PERSIST_SCREENS.includes(lastScreen)) {
+    showScreen(lastScreen);
+  } else {
+    showScreen('dashboard');
+  }
   updateUserAvatar();
 }
 
