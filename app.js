@@ -108,7 +108,7 @@ let debtSupplierId = null;
 let navHistory = [];
 let currentScreenName = null;
 let suppressHistoryPush = false;
-const BACK_EXCLUDED = ['auth', 'setup', 'landing', 'pin'];
+const BACK_EXCLUDED = ['auth', 'setup', 'landing', 'pin', 'dashboard', 'inventory', 'restock', 'accounts', 'download'];
 
 // ===== بيانات المستخدم والمحل =====
 let currentUser = null; // { name, image, loginTime }
@@ -662,9 +662,45 @@ function openEditItem(id) {
     resetItemImageUI();
   }
   document.getElementById('itemModalOverlay').classList.remove('hidden');
+  // إظهار زر الحذف عند التعديل
+  document.getElementById('deleteItemBtn').style.display = 'block';
 }
 
-function closeItemModal() { document.getElementById('itemModalOverlay').classList.add('hidden'); editingItemId = null; }
+function closeItemModal() { document.getElementById('itemModalOverlay').classList.add('hidden'); editingItemId = null; document.getElementById('deleteItemBtn').style.display = 'none'; }
+
+// حذف صنف نهائياً
+function deleteItemFromModal() {
+  if (editingItemId === null) { showToast('لا يوجد صنف محدد'); return; }
+  const item = ITEMS.find(i => i.id === editingItemId);
+  if (!item) return;
+  if (!confirm('⚠ هل تريد حذف الصنف: ' + item.name + ' نهائياً؟\nسيتم حذف كل بياناته وحركاته.')) return;
+  // حذف الصنف
+  ITEMS = ITEMS.filter(i => i.id !== editingItemId);
+  // حذف حركاته
+  MOVEMENTS = MOVEMENTS.filter(m => m.itemId !== editingItemId);
+  // حذف من المبيعات
+  SALES = SALES.filter(s => s.itemId !== editingItemId);
+  // حذف من بنود المشتريات
+  PURCHASES.forEach(p => { p.lines = p.lines.filter(l => l.itemId !== editingItemId); });
+  showToast('تم حذف الصنف: ' + item.name);
+  closeItemModal();
+  renderInventory(); renderDashboard(); renderRestock(); renderAccounts(); renderSales();
+}
+
+// حذف مورد نهائياً
+function deleteSupplierFromModal() {
+  if (editingSupplierId === null) { showToast('لا يوجد مورد محدد'); return; }
+  const supplier = SUPPLIERS.find(s => s.id === editingSupplierId);
+  if (!supplier) return;
+  if (!confirm('⚠ هل تريد حذف المورد: ' + supplier.name + ' نهائياً؟\nسيتم حذف كل بياناته وفواتيره.')) return;
+  // حذف المورد
+  SUPPLIERS = SUPPLIERS.filter(s => s.id !== editingSupplierId);
+  // حذف فواتيره
+  PURCHASES = PURCHASES.filter(p => p.supplierId !== editingSupplierId);
+  showToast('تم حذف المورد: ' + supplier.name);
+  closeSupplierModal();
+  renderSuppliers();
+}
 
 function saveItemFromModal() {
   const name = document.getElementById('itemName').value.trim();
@@ -876,8 +912,10 @@ function editSupplier(id) {
   document.getElementById('supplierAddress').value = s.address || '';
   document.getElementById('supplierNotes').value = s.notes || '';
   document.getElementById('supplierModalOverlay').classList.remove('hidden');
+  // إظهار زر الحذف عند التعديل
+  document.getElementById('deleteSupplierBtn').style.display = 'block';
 }
-function closeSupplierModal() { document.getElementById('supplierModalOverlay').classList.add('hidden'); editingSupplierId = null; }
+function closeSupplierModal() { document.getElementById('supplierModalOverlay').classList.add('hidden'); editingSupplierId = null; document.getElementById('deleteSupplierBtn').style.display = 'none'; }
 function saveSupplierFromModal() {
   const name = document.getElementById('supplierName').value.trim();
   if (!name) { showToast('أدخل اسم المورد'); return; }
@@ -1620,6 +1658,7 @@ function handleGoogleCredential(response) {
     }
     currentUser = { name: user.name, email: user.email, phone: user.phone || '', image: user.image || '', loginTime: new Date().toISOString() };
     saveUserSession();
+    updateUserAvatar();
     showToast('مرحباً ' + user.name);
     initApp();
   } catch (e) {
