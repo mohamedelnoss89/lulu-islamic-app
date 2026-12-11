@@ -1,0 +1,98 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'mokhazny-source.zip'
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: فك ضغط سورس Flutter
+        run: |
+          unzip -q mokhazny-source.zip -d src
+          ls src/mokhazny
+
+      - name: تثبيت Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: تثبيت Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: توليد ملفات الأندرويد الناقصة (gradle wrapper)
+        working-directory: src/mokhazny
+        run: flutter create --platforms=android --project-name mokhazny .
+
+      - name: تنزيل الخطوط العربية (Cairo + Tajawal)
+        working-directory: src/mokhazny
+        run: |
+          fetch_font() {
+            fam="$1"; w="$2"; out="$3"
+            css=$(curl -sf -A "Mozilla/4.0" "https://fonts.googleapis.com/css2?family=${fam}:wght@${w}")
+            url=$(echo "$css" | grep -o "https://[^)]*\.ttf" | head -1)
+            if [ -n "$url" ]; then curl -sfL "$url" -o "$out" && echo "OK: $out"; else echo "FAIL: $out" && exit 1; fi
+          }
+          fetch_font Cairo 400 assets/fonts/Cairo-Regular.ttf
+          fetch_font Cairo 700 assets/fonts/Cairo-Bold.ttf
+          fetch_font Tajawal 400 assets/fonts/Tajawal-Regular.ttf
+          fetch_font Tajawal 700 assets/fonts/Tajawal-Bold.ttf
+          ls -la assets/fonts/
+
+      - name: إنشاء proguard-rules.pro لو مش موجود
+        working-directory: src/mokhazny
+        run: |
+          [ -f android/app/proguard-rules.pro ] || touch android/app/proguard-rules.pro
+
+      - name: تجهيز توقيع الإصدار (keystore ثابت)
+        working-directory: src/mokhazny
+        run: |
+          cp ../../ci/mokhazny-release.keystore ./mokhazny-release.keystore
+          cat > android/key.properties <<'EOF'
+          storeFile=../../mokhazny-release.keystore
+          storePassword=mokhazny2026
+          keyAlias=mokhazny
+          keyPassword=mokhazny2026
+          EOF
+
+      - name: بناء نسخة الإصدار (release APK)
+        working-directory: src/mokhazny
+        run: |
+          flutter pub get
+          flutter build apk --release
+
+      - name: تجهيز ملف APK النهائي
+        run: |
+          cp src/mokhazny/build/app/outputs/flutter-apk/app-release.apk mokhazny.apk
+          ls -la mokhazny.apk
+
+      - name: رفع الـ APK كـ Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mokhazny-apk
+          path: mokhazny.apk
+
+      - name: نشر الـ APK في GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete apk-latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create apk-latest mokhazny.apk \
+            --title "تطبيق إدارة وتوجيه المحل - أحدث نسخة APK" \
+            --notes "أحدث نسخة من التطبيق. حمّل الملف وثبّته على أي موبايل أندرويد (أندرويد 5.0 وما فوق). بعد التنزيل: افتح الملف واسمح بالتثبيت من مصادر غير معروفة." \
+            --latest
