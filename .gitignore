@@ -1,26 +1,6 @@
-# OS
-.DS_Store
-Thumbs.db
-
-# Editors
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# Logs
-*.log
-
-# Build artifacts
-node_modules/
-dist/
-build/
-
-# Environment
-.env
-.env.local
-.env.*.local
-
-# Local config
-*.local
-.vercel
+# Android wrapper build artifacts
+android-wrapper/.gradle/
+android-wrapper/build/
+android-wrapper/app/build/
+android-wrapper/local.properties
+android-wrapper/.idea/
