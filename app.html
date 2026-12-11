@@ -592,7 +592,7 @@
   <div class="modal modal-wide">
     <div class="modal-title">فاتورة شراء جديدة</div>
     <div class="form-field"><label>المورد</label>
-      <select id="purchaseSupplier" class="modal-input"></select>
+      <input type="text" id="purchaseSupplier" class="modal-input" placeholder="اكتب اسم المورد">
     </div>
     <div id="purchaseLinesContainer"></div>
     <button class="add-line-btn" onclick="addPurchaseLine()">+ إضافة صنف للفاتورة</button>
@@ -628,7 +628,7 @@
   <div class="modal modal-wide">
     <div class="modal-title">🛒 بيع جديد</div>
     <div class="form-field"><label>الصنف *</label>
-      <select id="saleItem" class="modal-input" onchange="onSaleItemChange()"></select>
+      <input type="text" id="saleItem" class="modal-input" placeholder="اكتب اسم الصنف" oninput="onSaleItemChange()">
     </div>
     <div id="saleItemInfo" class="sale-item-info"></div>
     <div class="form-row">
@@ -680,6 +680,6 @@
   </div>
 </div>
 
-<script src="app.js?v=1.4.5"></script>
+<script src="app.js?v=1.4.6"></script>
 </body>
 </html>

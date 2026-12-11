@@ -647,8 +647,9 @@ input:checked + .slider::before { transform: translateX(-20px); }
 
 .add-line-btn { width: 100%; padding: 10px; border-radius: 8px; border: 1px dashed var(--primary); background: transparent; color: var(--primary); font-family: inherit; font-size: 13px; cursor: pointer; margin-bottom: 12px; }
 .purchase-line { background: var(--surface-variant); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
-.purchase-line-row { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 6px; }
-.purchase-line-row select, .purchase-line-row input { padding: 6px; border-radius: 6px; border: 1px solid var(--border); font-family: inherit; font-size: 12px; background: var(--surface); color: var(--text-primary); }
+.purchase-line-row { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 6px; align-items: stretch; }
+.purchase-line-row input { padding: 8px; border-radius: 6px; border: 1px solid var(--border); font-family: inherit; font-size: 12px; background: var(--surface); color: var(--text-primary); width: 100%; min-width: 0; box-sizing: border-box; }
+.purchase-line-row input:focus { border-color: var(--primary); outline: none; }
 .purchase-line-sub { font-size: 11px; color: var(--text-secondary); margin-top: 4px; display: flex; justify-content: space-between; }
 .purchase-line-del { background: transparent; border: none; color: var(--out-stock); cursor: pointer; font-size: 16px; }
 .purchase-totals { background: var(--surface-variant); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
