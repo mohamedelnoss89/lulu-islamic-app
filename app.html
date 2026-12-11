@@ -12,7 +12,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=1.4.3">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 <div class="browser-header">
@@ -33,10 +34,8 @@
 
 <div class="phone-frame">
   <div class="phone-screen">
-    <div class="status-bar">
-      <span class="status-time" id="statusTime">9:41</span>
-      <span class="status-icons"><span>📶</span><span>📶</span><span>🔋 87%</span></span>
-    </div>
+    <!-- ===== زرار الرجوع للخلف ===== -->
+    <button id="backBtn" class="back-btn hidden" onclick="goBack()" title="رجوع">→</button>
 
     <!-- ===== شاشة تسجيل الدخول ===== -->
     <div class="screen hidden" id="screen-auth">
@@ -44,7 +43,18 @@
         <div class="auth-logo">🏪</div>
         <div class="auth-title">إدارة وتوجيه المحل</div>
         <div class="auth-subtitle">سجّل دخولك للبدء</div>
-        <div class="auth-form">
+        <div class="auth-tabs">
+          <button id="tab-login" class="auth-tab active" type="button" onclick="switchAuthTab('login')">تسجيل دخول</button>
+          <button id="tab-register" class="auth-tab" type="button" onclick="switchAuthTab('register')">حساب جديد</button>
+        </div>
+        <div class="auth-form" id="authLoginForm">
+          <input type="email" id="loginEmail" class="auth-input" placeholder="البريد الإلكتروني" onkeypress="if(event.key==='Enter')document.getElementById('loginPassword').focus()">
+          <input type="password" id="loginPassword" class="auth-input" placeholder="كلمة السر" onkeypress="if(event.key==='Enter')doLogin()">
+          <button class="auth-btn" onclick="doLogin()">دخول</button>
+          <div class="or-divider">— أو —</div>
+          <div id="googleBtn" class="google-btn-wrap"></div>
+        </div>
+        <div class="auth-form hidden" id="authRegisterForm">
           <div class="image-upload-wrap" style="justify-content:center;margin-bottom:16px">
             <div class="image-preview image-preview-circle" id="authImagePlaceholder" onclick="document.getElementById('authImageInput').click()">
               <span class="image-placeholder">📷</span>
@@ -52,8 +62,11 @@
             <img id="authImagePreview" class="image-preview-circle-img" style="display:none">
           </div>
           <input type="file" id="authImageInput" accept="image/*" style="display:none" onchange="handleAuthImageUpload(event)">
-          <input type="text" id="authName" class="auth-input" placeholder="اسم المستخدم" onkeypress="if(event.key==='Enter')doLogin()">
-          <button class="auth-btn" onclick="doLogin()">دخول</button>
+          <input type="text" id="regName" class="auth-input" placeholder="الاسم" onkeypress="if(event.key==='Enter')document.getElementById('regEmail').focus()">
+          <input type="email" id="regEmail" class="auth-input" placeholder="البريد الإلكتروني" onkeypress="if(event.key==='Enter')document.getElementById('regPassword').focus()">
+          <input type="password" id="regPassword" class="auth-input" placeholder="كلمة السر" onkeypress="if(event.key==='Enter')document.getElementById('regPhone').focus()">
+          <input type="tel" id="regPhone" class="auth-input" placeholder="رقم الهاتف" onkeypress="if(event.key==='Enter')doRegister()">
+          <button class="auth-btn" onclick="doRegister()">إنشاء الحساب</button>
         </div>
       </div>
     </div>
@@ -72,7 +85,17 @@
             <img id="setupImagePreview" class="image-preview-circle-img" style="display:none">
           </div>
           <input type="file" id="setupImageInput" accept="image/*" style="display:none" onchange="handleSetupImageUpload(event)">
-          <input type="text" id="setupStoreName" class="auth-input" placeholder="اسم المحل" onkeypress="if(event.key==='Enter')completeSetup()">
+          <input type="text" id="setupStoreName" class="auth-input" placeholder="اسم المحل" onkeypress="if(event.key==='Enter')document.getElementById('setupBusinessType').focus()">
+          <select id="setupBusinessType" class="auth-input">
+            <option value="">اختر نوع التجارة</option>
+            <option>مواد منظفات ومطهرات</option>
+            <option>بقالة وسوبر ماركت</option>
+            <option>ملابس وغيرات</option>
+            <option>أدوات منزلية</option>
+            <option>موبايلات وإكسسوارات</option>
+            <option>عطارة</option>
+            <option>أخرى</option>
+          </select>
           <select id="setupCurrency" class="auth-input">
             <option value="ج.م">جنيه مصري (ج.م)</option>
             <option value="ر.س">ريال سعودي (ر.س)</option>
@@ -85,31 +108,34 @@
       </div>
     </div>
 
-    <!-- ===== شاشة Landing للموبايل ===== -->
-    <div class="screen hidden" id="screen-landing">
+    <!-- ===== شاشة تنزيل التطبيق (إجبارية قبل الدخول) ===== -->
+    <div class="screen hidden" id="screen-download">
       <div class="landing-container">
-        <img id="landingStoreImg" class="landing-logo" style="display:none">
-        <div class="landing-logo landing-logo-emoji" id="landingLogoEmoji">🏪</div>
-        <div class="landing-title" id="landingStoreName">إدارة وتوجيه المحل</div>
-        <div class="landing-subtitle">تطبيق إدارة المحلات — مخزون، مبيعات، حسابات، موردين</div>
+        <div class="landing-logo landing-logo-emoji">🏪</div>
+        <div class="landing-title">إدارة وتوجيه المحل</div>
+        <div class="landing-subtitle">نزّل نسخة أندرويد الحقيقية (APK) وثبّتها على جهازك لتبدأ الاستخدام</div>
         <div class="landing-actions">
-          <button class="landing-btn landing-download" onclick="downloadApp()">
+          <a class="landing-btn landing-download" id="apkDownloadBtn" href="#" download="mokhazny.apk">
             <span style="font-size:28px">⬇️</span>
-            <span>تحميل التطبيق على الموبايل</span>
+            <span>تنزيل تطبيق أندرويد (APK)</span>
+          </a>
+          <button class="landing-btn" style="background:transparent;color:#2196F3;border:2px solid #2196F3" onclick="downloadApp()">
+            <span style="font-size:22px">🧩</span>
+            <span>أو ثبّته كتطبيق ويب بدون تنزيل</span>
           </button>
-          <button class="landing-btn landing-open" onclick="enterApp()">
-            <span style="font-size:24px">▶️</span>
-            <span>فتح التطبيق الآن</span>
-          </button>
+        </div>
+        <div class="install-hint" id="apkHint">
+          بعد التنزيل: افتح ملف APK واسمح بـ «التثبيت من مصادر غير معروفة» ثم افتح التطبيق وسجّل حسابك.
+        </div>
+        <div class="install-hint" id="installHint" style="display:none">
+          لو زر التثبيت مش شغال: من قائمة المتصفح (⋮) اختر «إضافة إلى الشاشة الرئيسية» ثم افتح التطبيق من أيقونته.
         </div>
         <div class="landing-features">
-          <div class="landing-feature">📦 إدارة المخزون</div>
-          <div class="landing-feature">🛒 تسجيل المبيعات</div>
-          <div class="landing-feature">💼 الحسابات اليومية</div>
-          <div class="landing-feature">👥 الموردون والديون</div>
-          <div class="landing-feature">📊 التقارير</div>
-          <div class="landing-feature">🔒 يعمل بدون إنترنت</div>
+          <div class="landing-feature">✓ يعمل بدون إنترنت</div>
+          <div class="landing-feature">✓ بياناتك محفوظة على جهازك</div>
+          <div class="landing-feature">✓ مجاني بالكامل</div>
         </div>
+        <a class="continue-link" onclick="skipInstall()">المتابعة بدون تثبيت (متصفح غير داعم)</a>
       </div>
     </div>
 
@@ -137,6 +163,9 @@
             <button class="icon-btn" onclick="toggleTheme()" title="الوضع الليلي" id="themeBtn">🌙</button>
             <button class="icon-btn" onclick="showScreen('reports')" title="التقارير">📊</button>
             <button class="icon-btn" onclick="showScreen('suppliers')" title="الموردون">👥</button>
+            <button class="user-avatar-btn" onclick="showUserProfile()" title="بيانات المستخدم" id="userAvatarBtn">
+              <span class="user-avatar-icon" id="userAvatarIcon">👤</span>
+            </button>
           </div>
         </div>
         <div class="screen-body">
@@ -320,7 +349,7 @@
       <!-- ===== سجل الحركة ===== -->
       <div class="screen hidden" id="screen-movements">
         <div class="appbar">
-          <button class="icon-btn" onclick="showScreen('dashboard')">←</button>
+          <button class="icon-btn" onclick="goBack()">←</button>
           <div class="appbar-title">سجل حركة المخزون</div>
         </div>
         <div class="screen-body">
@@ -338,7 +367,7 @@
       <!-- ===== تفاصيل الصنف ===== -->
       <div class="screen hidden" id="screen-itemdetail">
         <div class="appbar">
-          <button class="icon-btn" onclick="showScreen('inventory')">←</button>
+          <button class="icon-btn" onclick="goBack()">←</button>
           <div class="appbar-title">تفاصيل الصنف</div>
           <div class="appbar-actions">
             <button class="icon-btn" onclick="openEditItem(currentDetailItemId)">✎</button>
@@ -350,15 +379,27 @@
       <!-- ===== الإعدادات ===== -->
       <div class="screen hidden" id="screen-settings">
         <div class="appbar">
-          <button class="icon-btn" onclick="showScreen('dashboard')">←</button>
+          <button class="icon-btn" onclick="goBack()">←</button>
           <div class="appbar-title">الإعدادات</div>
         </div>
         <div class="screen-body">
           <div class="settings-card">
             <div class="settings-section-title">🏪 بيانات المحل</div>
-            <div class="settings-row"><span>اسم المحل</span><input id="setStoreName" value=""></div>
+            <div class="settings-row"><span>اسم المحل</span><input id="setStoreName" value="" onchange="saveStoreSettings()"></div>
             <div class="settings-row"><span>رقم الهاتف</span><input id="setStorePhone" value="01000000000"></div>
-            <div class="settings-row"><span>العملة</span><select id="setCurrency"><option>ج.م</option><option>ر.س</option><option>د.إ</option></select></div>
+            <div class="settings-row"><span>نوع التجارة</span>
+              <select id="setBusinessType" onchange="saveStoreSettings()">
+                <option value="">اختر نوع التجارة</option>
+                <option>مواد منظفات ومطهرات</option>
+                <option>بقالة وسوبر ماركت</option>
+                <option>ملابس وغيرات</option>
+                <option>أدوات منزلية</option>
+                <option>موبايلات وإكسسوارات</option>
+                <option>عطارة</option>
+                <option>أخرى</option>
+              </select>
+            </div>
+            <div class="settings-row"><span>العملة</span><select id="setCurrency" onchange="saveStoreSettings()"><option>ج.م</option><option>ر.س</option><option>د.إ</option><option>ج.أ</option><option>د.ك</option></select></div>
           </div>
           <div class="settings-card">
             <div class="settings-section-title">🎨 المظهر</div>
@@ -368,6 +409,20 @@
             <div class="settings-section-title">🔒 الحماية</div>
             <div class="settings-row"><span>تفعيل PIN</span><label class="switch"><input type="checkbox" id="pinToggle" onchange="togglePinLock()"><span class="slider"></span></label></div>
             <div class="settings-row"><span>تغيير PIN</span><button class="small-btn" onclick="changePin()">تغيير</button></div>
+          </div>
+          <div class="settings-card">
+            <div class="settings-section-title">👤 بيانات العميل</div>
+            <div class="profile-row">
+              <div class="profile-icon" id="profileIcon">👤</div>
+              <img id="profileAvatar" class="profile-avatar" style="display:none">
+              <div class="profile-info">
+                <div class="profile-name" id="profileName">—</div>
+                <div class="profile-sub" id="profileEmail">—</div>
+                <div class="profile-sub" id="profilePhone">—</div>
+              </div>
+              <button class="small-btn" onclick="editProfile()">تعديل</button>
+            </div>
+            <button class="settings-action-btn" onclick="logout()">🚪 تسجيل الخروج</button>
           </div>
           <div class="settings-card">
             <div class="settings-section-title">💾 النسخ الاحتياطي والتصدير</div>
@@ -382,7 +437,7 @@
           <div class="settings-card">
             <div class="settings-section-title">ℹ️ معلومات التطبيق</div>
             <div class="settings-row"><span>الاسم</span><span>إدارة وتوجيه المحل</span></div>
-            <div class="settings-row"><span>الإصدار</span><span>1.0.0</span></div>
+            <div class="settings-row"><span>الإصدار</span><span>1.4.3</span></div>
             <div class="settings-row"><span>قاعدة البيانات</span><span>SQLite v1</span></div>
           </div>
         </div>
@@ -516,6 +571,20 @@
   </div>
 </div>
 
+<!-- Modal دين مورد -->
+<div class="modal-overlay hidden" id="debtModalOverlay">
+  <div class="modal">
+    <div class="modal-title">إضافة دين</div>
+    <div id="debtSupplierName" style="font-weight:700;margin-bottom:12px"></div>
+    <div class="form-field"><label>المبلغ *</label><input type="number" id="debtAmount" class="modal-input"></div>
+    <div class="form-field"><label>ملاحظات</label><input type="text" id="debtNotes" class="modal-input"></div>
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeDebtModal()">إلغاء</button>
+      <button class="modal-confirm" onclick="confirmDebt()">تأكيد</button>
+    </div>
+  </div>
+</div>
+
 <!-- Modal فاتورة شراء -->
 <div class="modal-overlay hidden" id="purchaseModalOverlay">
   <div class="modal modal-wide">
@@ -586,6 +655,29 @@
   </div>
 </div>
 
-<script src="app.js"></script>
+<!-- Modal بيانات المستخدم -->
+<div class="modal-overlay hidden" id="userProfileModal">
+  <div class="modal modal-wide">
+    <div class="modal-title">👤 بيانات المستخدم</div>
+    <div class="profile-header">
+      <div class="profile-avatar" id="profileAvatar"></div>
+      <div class="profile-info">
+        <div class="profile-name" id="profileName"></div>
+        <div class="profile-email" id="profileEmail"></div>
+      </div>
+    </div>
+    <div class="profile-details">
+      <div class="profile-row"><span class="profile-label">📱 الهاتف</span><span class="profile-value" id="profilePhone"></span></div>
+      <div class="profile-row"><span class="profile-label">🕐 آخر دخول</span><span class="profile-value" id="profileLoginTime"></span></div>
+      <div class="profile-row"><span class="profile-label">🏪 اسم المحل</span><span class="profile-value" id="profileStoreName"></span></div>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeUserProfile()">إغلاق</button>
+      <button class="modal-confirm" onclick="logout()" style="background:var(--out-stock)">🚪 تسجيل الخروج</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js?v=1.4.4"></script>
 </body>
 </html>

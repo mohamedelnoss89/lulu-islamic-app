@@ -2,255 +2,135 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#2196F3">
-<title>إدارة وتوجيه المحل - تحميل التطبيق</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="إدارة المحل">
+<title>إدارة وتوجيه المحل - تثبيت التطبيق</title>
 <link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
-<link rel="stylesheet" href="landing.css">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { font-family: 'Cairo', sans-serif; background: #0a0e1a; color: #fff; min-height: 100vh; overflow-x: hidden; }
+body::before { content: ''; position: fixed; inset: 0; background: radial-gradient(ellipse at top, rgba(33,150,243,0.15), transparent 60%), radial-gradient(ellipse at bottom, rgba(46,125,50,0.08), transparent 60%); pointer-events: none; z-index: 0; }
+.container { max-width: 480px; margin: 0 auto; padding: 20px; position: relative; z-index: 1; }
+.header { text-align: center; padding: 40px 0 30px; }
+.logo { width: 100px; height: 100px; margin: 0 auto 20px; border-radius: 24px; background: linear-gradient(135deg, #2196F3, #1976D2); display: flex; align-items: center; justify-content: center; box-shadow: 0 20px 60px rgba(33,150,243,0.4); }
+.logo svg { width: 60px; height: 60px; }
+.app-name { font-size: 28px; font-weight: 900; margin-bottom: 8px; background: linear-gradient(135deg, #64B5F6, #2196F3); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+.tagline { font-size: 15px; color: rgba(255,255,255,0.6); line-height: 1.6; }
+.section { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 20px; padding: 24px; margin-bottom: 16px; backdrop-filter: blur(20px); }
+.section-title { font-size: 18px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+.section-title .icon { width: 32px; height: 32px; border-radius: 8px; background: rgba(33,150,243,0.15); display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 16px; border-radius: 14px; border: none; font-family: 'Cairo', sans-serif; font-size: 15px; font-weight: 700; cursor: pointer; transition: all 0.2s; text-decoration: none; margin-bottom: 10px; }
+.btn:active { transform: scale(0.97); }
+.btn-install { background: linear-gradient(135deg, #2196F3, #1976D2); color: #fff; box-shadow: 0 8px 24px rgba(33,150,243,0.3); }
+.btn-install:hover { box-shadow: 0 12px 32px rgba(33,150,243,0.5); }
+.btn-apk { background: rgba(46,125,50,0.15); color: #66BB6A; border: 1px solid rgba(46,125,50,0.3); }
+.btn-secondary { background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.8); border: 1px solid rgba(255,255,255,0.1); }
+.features { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.feature { background: rgba(255,255,255,0.03); border-radius: 12px; padding: 12px; text-align: center; }
+.feature-icon { font-size: 24px; margin-bottom: 6px; }
+.feature-text { font-size: 11px; color: rgba(255,255,255,0.6); }
+.steps { counter-reset: step; }
+.step { display: flex; gap: 12px; padding: 10px 0; align-items: flex-start; }
+.step-num { width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, #2196F3, #1976D2); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+.step-text { font-size: 13px; color: rgba(255,255,255,0.7); line-height: 1.6; padding-top: 4px; }
+.footer { text-align: center; padding: 30px 0 20px; color: rgba(255,255,255,0.3); font-size: 12px; }
+.footer a { color: rgba(33,150,243,0.6); text-decoration: none; }
+.notice { background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.2); border-radius: 10px; padding: 10px; font-size: 11px; color: rgba(245,158,11,0.8); margin-top: 10px; line-height: 1.5; }
+@media (max-width: 480px) { .container { padding: 16px; } .app-name { font-size: 24px; } }
+</style>
 </head>
-<body class="landing-page">
-
-<!-- شريط علوي -->
-<header class="lp-header">
-  <div class="lp-container">
-    <div class="lp-brand">
-      <span class="lp-brand-icon">🏪</span>
-      <span class="lp-brand-name">إدارة وتوجيه المحل</span>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="logo">
+      <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+        <rect x="128" y="180" width="256" height="200" fill="white" rx="20"/>
+        <path d="M128 180 L256 120 L384 180" fill="none" stroke="#1976D2" stroke-width="16" stroke-linejoin="round"/>
+        <rect x="232" y="280" width="48" height="100" fill="#2196F3"/>
+        <circle cx="256" cy="120" r="24" fill="#2E7D32"/>
+      </svg>
     </div>
-    <nav class="lp-nav">
-      <a href="#features">المميزات</a>
-      <a href="#how">طريقة التثبيت</a>
-    </nav>
+    <h1 class="app-name">إدارة وتوجيه المحل</h1>
+    <p class="tagline">إدارة احترافية لمحلك — مخزون، مبيعات، حسابات، موردين، تقارير<br>الدقة في كل تفصيلة.. إدارة محلك في جيبك</p>
   </div>
-</header>
 
-<!-- Hero -->
-<section class="lp-hero">
-  <div class="lp-container">
-    <div class="lp-hero-content">
-      <div class="lp-hero-icon">🏪</div>
-      <h1 class="lp-hero-title">إدارة وتوجيه المحل</h1>
-      <p class="lp-hero-subtitle">تطبيق متكامل لإدارة محلك — مخزون، مبيعات، حسابات، موردين، تقارير. يعمل بدون إنترنت.</p>
-
-      <!-- أزرار التحميل -->
-      <div class="lp-download-actions">
-        <button class="lp-btn lp-btn-primary" id="installBtn" onclick="installApp()" style="display:none">
-          <span class="lp-btn-icon">⬇️</span>
-          <span>
-            <span class="lp-btn-title">تثبيت التطبيق</span>
-            <span class="lp-btn-sub">يثبّته على هاتفك كأي تطبيق</span>
-          </span>
-        </button>
-        <a class="lp-btn lp-btn-primary lp-btn-fallback" id="installFallback" href="#how">
-          <span class="lp-btn-icon">⬇️</span>
-          <span>
-            <span class="lp-btn-title">تثبيت التطبيق</span>
-            <span class="lp-btn-sub">يثبّته على هاتفك كأي تطبيق</span>
-          </span>
-        </a>
-      </div>
-
-      <!-- أزرار APK -->
-      <div class="lp-apk-actions">
-        <a class="lp-btn lp-btn-apk" href="mokhazny-source.zip" download>
-          <span class="lp-btn-icon">📱</span>
-          <span>
-            <span class="lp-btn-title">تحميل كود APK (Flutter)</span>
-            <span class="lp-btn-sub">مشروع Flutter كامل — 130KB</span>
-          </span>
-        </a>
-        <a class="lp-btn lp-btn-apk" href="APK_BUILD_INSTRUCTIONS.txt" download>
-          <span class="lp-btn-icon">📋</span>
-          <span>
-            <span class="lp-btn-title">تعليمات بناء APK</span>
-            <span class="lp-btn-sub">خطوات بسيطة للتثبيت على أندرويد</span>
-          </span>
-        </a>
-      </div>
-
-      <div class="lp-badges">
-        <span class="lp-badge">✓ يعمل بدون إنترنت</span>
-        <span class="lp-badge">✓ مجاني بالكامل</span>
-        <span class="lp-badge">✓ عربي RTL</span>
-        <span class="lp-badge">✓ قابل للتثبيت</span>
-      </div>
+  <div class="section">
+    <div class="section-title"><span class="icon">⬇️</span> ثبّت التطبيق</div>
+    <button class="btn btn-install" id="installBtn" onclick="installApp()">
+      <span style="font-size:20px">⬇️</span> تثبيت التطبيق
+    </button>
+    <a class="btn btn-apk" href="mokhazny-source.zip" download>
+      <span style="font-size:20px">📱</span> تحميل كود Flutter المصدري
+    </a>
+    <a class="btn btn-secondary" href="APK_BUILD_INSTRUCTIONS.txt" download>
+      <span style="font-size:18px">📋</span> تعليمات بناء APK
+    </a>
+    <div class="notice">
+      ⚠ ملاحظة: زر "تثبيت التطبيق" يثبّت نسخة ويب (PWA) تعمل بدون إنترنت. للحصول على APK أندرويد حقيقي، حمّل كود Flutter وابنِه بـ Flutter SDK.
     </div>
   </div>
-</section>
 
-<!-- المميزات -->
-<section class="lp-section" id="features">
-  <div class="lp-container">
-    <h2 class="lp-section-title">كل ما يحتاجه محلك في تطبيق واحد</h2>
-    <p class="lp-section-subtitle">أدوات احترافية لإدارة محلك بسهولة وكفاءة</p>
-    <div class="lp-features-grid">
-      <div class="lp-feature-card">
-        <div class="lp-feature-icon">📦</div>
-        <h3>إدارة المخزون</h3>
-        <p>تتبّع كل صنف، رصيد، حد أدنى، تصنيفات، صور منتجات، وألوان تنبيه فورية.</p>
-      </div>
-      <div class="lp-feature-card">
-        <div class="lp-feature-icon">🛒</div>
-        <h3>تسجيل المبيعات</h3>
-        <p>سجّل كل بيع مع حساب الربح تلقائياً، نقدي أو آجل، وتحديث المخزون فوراً.</p>
-      </div>
-      <div class="lp-feature-card">
-        <div class="lp-feature-icon">💼</div>
-        <h3>الحسابات اليومية</h3>
-        <p>إيرادات ومصروفات متعددة، تصنيفات، صافي الدرج، وسجل الأيام السابقة.</p>
-      </div>
-      <div class="lp-feature-card">
-        <div class="lp-feature-icon">👥</div>
-        <h3>الموردون والديون</h3>
-        <p>بيانات الموردين، فواتير، دفعات، كشف حساب، وإجمالي الديون المستحقة.</p>
-      </div>
-      <div class="lp-feature-card">
-        <div class="lp-feature-icon">📥</div>
-        <h3>المشتريات والوارد</h3>
-        <p>سجّل فاتورة شراء كاملة وحدّث المخزون وحساب المورد تلقائياً في خطوة.</p>
-      </div>
-      <div class="lp-feature-card">
-        <div class="lp-feature-icon">📊</div>
-        <h3>التقارير والتحليلات</h3>
-        <p>رسوم بيانية، أكثر الأصناف حركة، الراكدة، تصدير CSV و PDF.</p>
-      </div>
-      <div class="lp-feature-card">
-        <div class="lp-feature-icon">📜</div>
-        <h3>سجل حركة المخزون</h3>
-        <p>كل حركة موثقة (قبل/بعد، تاريخ، ساعة) مع إمكانية إلغاء أي حركة.</p>
-      </div>
-      <div class="lp-feature-card">
-        <div class="lp-feature-icon">⚖️</div>
-        <h3>تسوية الجرد</h3>
-        <p>صحّح الرصيد الفعلي مع تسجيل سبب التسوية في سجل التدقيق.</p>
-      </div>
-      <div class="lp-feature-card">
-        <div class="lp-feature-icon">🔒</div>
-        <h3>الحماية والخصوصية</h3>
-        <p>قفل PIN، بصمة، وكل البيانات محفوظة محلياً على جهازك فقط.</p>
-      </div>
+  <div class="section">
+    <div class="section-title"><span class="icon">✨</span> المميزات</div>
+    <div class="features">
+      <div class="feature"><div class="feature-icon">📦</div><div class="feature-text">إدارة المخزون</div></div>
+      <div class="feature"><div class="feature-icon">🛒</div><div class="feature-text">تسجيل المبيعات</div></div>
+      <div class="feature"><div class="feature-icon">💼</div><div class="feature-text">الحسابات اليومية</div></div>
+      <div class="feature"><div class="feature-icon">👥</div><div class="feature-text">الموردون والديون</div></div>
+      <div class="feature"><div class="feature-icon">📊</div><div class="feature-text">التقارير</div></div>
+      <div class="feature"><div class="feature-icon">🔒</div><div class="feature-text">يعمل بدون إنترنت</div></div>
     </div>
   </div>
-</section>
 
-<!-- طريقة التثبيت -->
-<section class="lp-section lp-how-section" id="how">
-  <div class="lp-container">
-    <h2 class="lp-section-title">كيفية تثبيت التطبيق على الموبايل</h2>
-    <p class="lp-section-subtitle">ثلاث خطوات بسيطة — لا يحتاج متجر تطبيقات</p>
-    <div class="lp-steps">
-      <div class="lp-step">
-        <div class="lp-step-num">1</div>
-        <div class="lp-step-content">
-          <h3>افتح الرابط من الموبايل</h3>
-          <p>افتح هذا الرابط من متصفح الهاتف (Chrome أو Safari).</p>
-        </div>
-      </div>
-      <div class="lp-step">
-        <div class="lp-step-num">2</div>
-        <div class="lp-step-content">
-          <h3>اضغط "تثبيت التطبيق"</h3>
-          <p>اضغط الزر الأخضر في الأعلى، أو من قائمة المتصفح اختر "إضافة إلى الشاشة الرئيسية".</p>
-        </div>
-      </div>
-      <div class="lp-step">
-        <div class="lp-step-num">3</div>
-        <div class="lp-step-content">
-          <h3>استخدم التطبيق</h3>
-          <p>ستجد أيقونة التطبيق على شاشتك الرئيسية. يعمل بدون إنترنت بالكامل.</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- بطاقة APK -->
-    <div class="lp-apk-card">
-      <div class="lp-apk-card-content">
-        <div class="lp-apk-card-icon">📱</div>
-        <div>
-          <h3>تطبيق أندرويد أصلي (APK)</h3>
-          <p>لو حابب التطبيق كـ APK حقيقي يثبّت على أندرويد مباشرة، حمّل كود Flutter كامل وابنِه بـ Flutter SDK.</p>
-          <div class="lp-apk-card-actions">
-            <a href="mokhazny-source.zip" download class="lp-btn lp-btn-apk">📦 تحميل الكود</a>
-            <a href="APK_BUILD_INSTRUCTIONS.txt" download class="lp-btn lp-btn-apk">📋 تعليمات البناء</a>
-          </div>
-        </div>
-      </div>
+  <div class="section">
+    <div class="section-title"><span class="icon">📋</span> طريقة التثبيت اليدوي</div>
+    <div class="steps">
+      <div class="step"><div class="step-num">1</div><div class="step-text">افتح قائمة المتصفح (⋮ في Chrome أو 📤 في Safari)</div></div>
+      <div class="step"><div class="step-num">2</div><div class="step-text">اختر "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية"</div></div>
+      <div class="step"><div class="step-num">3</div><div class="step-text">اضغط "تثبيت" — ستجد أيقونة التطبيق على شاشتك الرئيسية</div></div>
     </div>
   </div>
-</section>
 
-<!-- Footer -->
-<footer class="lp-footer">
-  <div class="lp-container">
-    <div class="lp-footer-content">
-      <div>
-        <div class="lp-brand">
-          <span class="lp-brand-icon">🏪</span>
-          <span class="lp-brand-name">إدارة وتوجيه المحل</span>
-        </div>
-        <p class="lp-footer-text">تطبيق إدارة المحلات — يعمل بدون إنترنت</p>
-      </div>
-      <div class="lp-footer-links">
-        <a href="#features">المميزات</a>
-        <a href="#how">طريقة التثبيت</a>
-      </div>
-    </div>
-    <div class="lp-footer-copy">
-      © 2026 إدارة وتوجيه المحل — جميع الحقوق محفوظة
-    </div>
+  <div class="footer">
+    <p>© 2026 إدارة وتوجيه المحل</p>
+    <p style="margin-top:6px"><a href="app.html">فتح التطبيق في المتصفح</a></p>
   </div>
-</footer>
+</div>
 
 <script>
-// PWA Install
 let deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredPrompt = e;
   document.getElementById('installBtn').style.display = 'flex';
-  document.getElementById('installFallback').style.display = 'none';
 });
 window.addEventListener('appinstalled', () => {
+  alert('✅ تم تثبيت التطبيق بنجاح!\nستجد أيقونة "إدارة المحل" على شاشتك الرئيسية.');
   document.getElementById('installBtn').style.display = 'none';
-  document.getElementById('installFallback').style.display = 'none';
-  alert('تم تثبيت التطبيق بنجاح! ستجده على شاشتك الرئيسية.');
 });
-
 function installApp() {
   if (deferredPrompt) {
     deferredPrompt.prompt();
-    deferredPrompt.userChoice.then((choice) => {
-      if (choice.outcome === 'accepted') {
-        console.log('تم التثبيت');
+    deferredPrompt.userChoice.then((c) => {
+      if (c.outcome === 'accepted') {
+        setTimeout(() => { window.location.href = 'app.html'; }, 1000);
       }
       deferredPrompt = null;
-      document.getElementById('installBtn').style.display = 'none';
     });
   } else {
-    // لو المتصفح لا يدعم التثبيت التلقائي - اعرض تعليمات
-    document.location.hash = '#how';
+    alert('لتثبيت التطبيق:\n\n• Chrome: اضغط (⋮) → "تثبيت التطبيق"\n• Safari: اضغط (📤) → "إضافة إلى الشاشة الرئيسية"');
   }
 }
-
-// Service worker
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('service-worker.js').catch(() => {});
 }
-
-// Smooth scroll للروابط
-document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-  anchor.addEventListener('click', (e) => {
-    const target = document.querySelector(anchor.getAttribute('href'));
-    if (target) {
-      e.preventDefault();
-      target.scrollIntoView({ behavior: 'smooth' });
-    }
-  });
-});
 </script>
 </body>
 </html>
