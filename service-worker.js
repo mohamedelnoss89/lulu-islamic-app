@@ -1,69 +1,66 @@
 // Service Worker - إدارة وتوجيه المحل
-// ملاحظة: أي تعديل على ملفات التطبيق يتطلب رفع رقم النسخة ده (v2 → v3 ...)
-// حتى تُمسح النسخة القديمة من كاش الأجهزة وتوصّل التحديثات
-const CACHE_NAME = 'store-mgmt-v7';
+// stale-while-revalidate: خدم النسخة المخزنة + حدّث في الخلفية
+// التحديثات تصل تلقائياً لكل المستخدمين
+const CACHE = 'store-app-v2';  // v2 = تفريغ cache القديم
 const ASSETS = [
-  './',
-  './index.html',
-  './app.html',
-  './styles.css',
-  './landing.css',
-  './app.js',
-  './manifest.json',
+  '/',
+  '/index.html',
+  '/app.html',
+  '/styles.css',
+  '/app.js',
+  '/manifest.json',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
 ];
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
+self.addEventListener('install', e => {
+  e.waitUntil(
+    caches.open(CACHE).then(c => c.addAll(ASSETS).catch(() => {}))
   );
-  self.skipWaiting();
+  self.skipWaiting();  // تفعيل فوري بدون انتظار
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+self.addEventListener('activate', e => {
+  e.waitUntil(
+    caches.keys().then(keys =>
+      Promise.all(
+        keys
+          .filter(k => k !== CACHE)  // مسح كل caches القديمة
+          .map(k => caches.delete(k))
+      )
     )
   );
-  self.clients.claim();
+  self.clients.claim();  // التحكم فوري في كل الصفحات
 });
 
-self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-  // ملفات التطبيق الأساسية: الشبكة أولاً ثم الكاش
-  // (عشان أي تحديث جديد يوصل فوراً وعند غياب النت يشتغل من الكاش)
-  const url = event.request.url;
-  const isCore = event.request.mode === 'navigate' ||
-    url.includes('app.html') || url.includes('app.js') ||
-    url.includes('styles.css') || url.includes('landing.css') ||
-    url.includes('manifest.json') || url.endsWith('/');
-  if (isCore) {
-    event.respondWith(
-      fetch(event.request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
-          }
-          return response;
-        })
-        .catch(() => caches.match(event.request))
-    );
-    return;
-  }
-  // باقي الملفات (خطوط، صور...): الكاش أولاً
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request)
-        .then((response) => {
-          if (response && response.status === 200 && response.type === 'basic') {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
-          }
-          return response;
-        })
-        .catch(() => cached);
+// استراتيجية stale-while-revalidate:
+// 1. خدم النسخة المخزنة فوراً (سريع)
+// 2. في نفس الوقت، جلب النسخة الجديدة من الشبكة
+// 3. حدّث الـ cache بالنسخة الجديدة
+// 4. في الزيارة التالية، النسخة الجديدة تُخدم
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET') return;
+
+  e.respondWith(
+    caches.match(e.request).then(cached => {
+      // جلب النسخة الجديدة في الخلفية (revalidate)
+      const fetchPromise = fetch(e.request).then(response => {
+        if (response && response.status === 200 && response.type === 'basic') {
+          const clone = response.clone();
+          caches.open(CACHE).then(cache => cache.put(e.request, clone)).catch(() => {});
+        }
+        return response;
+      }).catch(() => cached);
+
+      // خدم النسخة المخزنة فوراً، أو انتظر الشبكة لو غير مخزن
+      return cached || fetchPromise;
     })
   );
+});
+
+// استقبال رسائل من الـ client
+self.addEventListener('message', e => {
+  if (e.data && e.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
