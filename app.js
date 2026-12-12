@@ -11,7 +11,31 @@ const CATEGORIES = [
   { key: 'other', label: 'أخرى', icon: '📦' },
 ];
 
-const EMOJI_OPTIONS = ['🧴','🧼','🚽','👕','🍽️','🪟','🌸','🧹','🧽','🪣','🧯','💧','🧿','📦','⚗️','🧪'];
+const EMOJI_OPTIONS = ['🧴','🧼','🚽','👕','🍽️','🪟','🌸','🧹','🧽','🪣','🧯','💧','🧿','📦','⚗️','🧪','🪒','🪥','🦷','🪮','💇','🛍️','🌫️','🧷','🧹','🧴','🧴','🧴','🧴','🧴'];
+
+// قوالب أصناف جاهزة لمحلات المنظفات
+const ITEM_TEMPLATES = [
+  { name: 'صابون يد', emoji: '🧼', category: 'sanitary' },
+  { name: 'أزايز كبيرة', emoji: '🧴', category: 'other' },
+  { name: 'أزايز صغيرة', emoji: '🧴', category: 'other' },
+  { name: 'سلم مواعين', emoji: '🍽️', category: 'dishwashing' },
+  { name: 'ممسحة', emoji: '🧹', category: 'tools' },
+  { name: 'أكياس', emoji: '📦', category: 'other' },
+  { name: 'شنط بلاستك', emoji: '🛍️', category: 'other' },
+  { name: 'مكن حلاقة', emoji: '🪒', category: 'tools' },
+  { name: 'كريمات', emoji: '🧴', category: 'other' },
+  { name: 'شامبو', emoji: '🧴', category: 'other' },
+  { name: 'إسفنج', emoji: '🧽', category: 'dishwashing' },
+  { name: 'بخاخة', emoji: '🌫️', category: 'tools' },
+  { name: 'أمشاط كبيرة', emoji: '💇', category: 'tools' },
+  { name: 'أمشاط صغيرة', emoji: '💇', category: 'tools' },
+  { name: 'فرشاة شعر', emoji: '🪮', category: 'tools' },
+  { name: 'فرش أسنان', emoji: '🪥', category: 'other' },
+  { name: 'معجون أسنان', emoji: '🦷', category: 'other' },
+  { name: 'زيت شعر', emoji: '💧', category: 'other' },
+  { name: 'حفاض', emoji: '🧷', category: 'other' },
+  { name: 'معطر', emoji: '🌸', category: 'air' },
+];
 
 // ===== بيانات فارغة - المستخدم يملأها =====
 let ITEMS = [];
@@ -22,6 +46,7 @@ let nextMovementId = 1;
 let REVENUES = [];
 let EXPENSES = [];
 let SALES = [];
+let cashReserve = 0; // الدرج الاحتياطي
 let nextSaleId = 1;
 const HISTORY = [];
 
@@ -40,6 +65,7 @@ function saveData() {
       revenues: REVENUES,
       expenses: EXPENSES,
       sales: SALES,
+      cashReserve: cashReserve,
       counters: { nextMovementId, nextSaleId, nextSupplierId, nextPurchaseId },
     }));
   } catch (e) { console.error('خطأ في حفظ البيانات:', e); }
@@ -56,6 +82,7 @@ function loadData() {
     if (data.revenues) REVENUES = data.revenues;
     if (data.expenses) EXPENSES = data.expenses;
     if (data.sales) SALES = data.sales;
+    if (typeof data.cashReserve === 'number') cashReserve = data.cashReserve;
     if (data.counters) {
       nextMovementId = data.counters.nextMovementId || 1;
       nextSaleId = data.counters.nextSaleId || 1;
@@ -585,6 +612,27 @@ function renderEmojiPicker() {
 }
 function selectEmoji(e) { selectedEmoji = e; renderEmojiPicker(); }
 
+// ===== قوالب أصناف جاهزة =====
+function renderTemplates() {
+  const grid = document.getElementById('templatesGrid');
+  if (!grid) return;
+  grid.innerHTML = ITEM_TEMPLATES.map((t, idx) =>
+    `<button type="button" class="template-btn" onclick="useTemplate(${idx})">${t.emoji} ${t.name}</button>`
+  ).join('');
+}
+
+function useTemplate(idx) {
+  const t = ITEM_TEMPLATES[idx];
+  if (!t) return;
+  selectedEmoji = t.emoji;
+  document.getElementById('itemName').value = t.name;
+  renderEmojiPicker();
+  renderCategorySelect();
+  const catSelect = document.getElementById('itemCategory');
+  if (catSelect) catSelect.value = t.category;
+  showToast('تم اختيار: ' + t.name);
+}
+
 // ===== رفع صورة المنتج =====
 function handleItemImageUpload(event) {
   const file = event.target.files[0];
@@ -644,7 +692,7 @@ function openAddItem() {
   document.getElementById('itemStatus').value = 'active';
   document.getElementById('itemNotes').value = '';
   resetItemImageUI();
-  renderEmojiPicker(); renderCategorySelect();
+  renderEmojiPicker(); renderCategorySelect(); renderTemplates();
   document.getElementById('itemCategory').value = 'other';
   document.getElementById('itemModalOverlay').classList.remove('hidden');
   setTimeout(() => document.getElementById('itemName').focus(), 100);
@@ -663,7 +711,7 @@ function openEditItem(id) {
   document.getElementById('itemCost').value = item.costPrice;
   document.getElementById('itemStatus').value = item.status;
   document.getElementById('itemNotes').value = item.notes || '';
-  renderEmojiPicker(); renderCategorySelect();
+  renderEmojiPicker(); renderCategorySelect(); renderTemplates();
   document.getElementById('itemCategory').value = item.category;
   // عرض الصورة إن وجدت
   if (item.image) {
@@ -872,7 +920,12 @@ function renderAccounts() {
   document.getElementById('accountsSummary').innerHTML = `
     <div class="summary-row"><span>إجمالي الإيرادات</span><span class="value" style="color:var(--revenue)">${fmtMoney(rev)}</span></div>
     <div class="summary-row"><span>إجمالي المصروفات</span><span class="value" style="color:var(--expense)">${fmtMoney(exp)}</span></div>
-    <div class="summary-row"><span>صافي الدرج</span><span class="value" style="color:${net>=0?'var(--primary)':'var(--expense)'}">${fmtMoney(net)}</span></div>
+    <div class="summary-row"><span>💵 الدرج الاحتياطي</span><span class="value" style="color:var(--low-stock)">${fmtMoney(cashReserve)}</span></div>
+    <div class="summary-row" style="border-top:2px solid var(--primary);padding-top:12px"><span><strong>صافي الدرج المتاح</strong></span><span class="value" style="color:${(net - cashReserve)>=0?'var(--primary)':'var(--expense)'};font-size:18px">${fmtMoney(net - cashReserve)}</span></div>
+    <div style="display:flex;gap:6px;margin-top:12px">
+      <button class="supplier-btn" onclick="addToReserve()" style="flex:1;padding:8px;font-size:11px">➕ إضافة للدرج الاحتياطي</button>
+      <button class="supplier-btn" onclick="withdrawFromReserve()" style="flex:1;padding:8px;font-size:11px">➖ سحب من الدرج الاحتياطي</button>
+    </div>
   `;
   document.getElementById('revenuesList').innerHTML = REVENUES.length === 0 ? '<div class="alert-card" style="background:var(--surface)">لا توجد إيرادات</div>' : REVENUES.map(r => `<div class="txn-item txn-rev"><div class="txn-info"><div class="txn-desc">${r.desc}</div><div class="txn-sub">${r.time}</div></div><div style="display:flex;align-items:center;gap:8px"><span class="txn-amount">${fmtMoney(r.amount)}</span><button class="edit-icon-btn" onclick="deleteRevenue(${r.id})" title="حذف" style="width:28px;height:28px;border-radius:6px">🗑️</button></div></div>`).join('');
   const catLabels = { purchase:'شراء بضاعة', utilities:'كهرباء ومياه', rent:'إيجار', wages:'أجور', transport:'نقل ومواصلات', other:'مصروفات أخرى' };
@@ -923,6 +976,30 @@ function deleteRevenue(id) {
   saveData();
   renderAccounts(); renderDashboard();
   showToast('تم حذف الإيراد');
+}
+
+// ===== الدرج الاحتياطي =====
+function addToReserve() {
+  const amount = prompt('كم تريد إضافة للدرج الاحتياطي؟\n(يُخصم من صافي الدرج)');
+  if (amount === null) return;
+  const n = parseFloat(amount);
+  if (isNaN(n) || n <= 0) { showToast('مبلغ غير صحيح'); return; }
+  cashReserve += n;
+  saveData();
+  renderAccounts(); renderDashboard();
+  showToast('تمت الإضافة للدرج الاحتياطي: ' + fmtMoney(n));
+}
+function withdrawFromReserve() {
+  if (cashReserve <= 0) { showToast('الدرج الاحتياطي فارغ'); return; }
+  const amount = prompt('كم تريد سحب من الدرج الاحتياطي؟\n(يُضاف لصافي الدرج)\nالمتاح: ' + fmtMoney(cashReserve));
+  if (amount === null) return;
+  const n = parseFloat(amount);
+  if (isNaN(n) || n <= 0) { showToast('مبلغ غير صحيح'); return; }
+  if (n > cashReserve) { showToast('المبلغ أكبر من المتاح'); return; }
+  cashReserve -= n;
+  saveData();
+  renderAccounts(); renderDashboard();
+  showToast('تم السحب من الدرج الاحتياطي: ' + fmtMoney(n));
 }
 // حذف مصروف
 function deleteExpense(id) {
