@@ -1,7 +1,7 @@
 // Service Worker - إدارة وتوجيه المحل
 // stale-while-revalidate: خدم النسخة المخزنة + حدّث في الخلفية
 // التحديثات تصل تلقائياً لكل المستخدمين
-const CACHE = 'store-app-v2';  // v2 = تفريغ cache القديم
+const CACHE = 'store-app-v3';  // v3 = تفريغ cache القديم
 const ASSETS = [
   '/',
   '/index.html',

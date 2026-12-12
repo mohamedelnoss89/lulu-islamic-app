@@ -1161,7 +1161,37 @@ function openAddSupplier() {
   editingSupplierId = null;
   document.getElementById('supplierModalTitle').textContent = 'إضافة مورد';
   ['supplierName','supplierPhone','supplierAddress','supplierNotes'].forEach(id => document.getElementById(id).value = '');
+  updateContactPickerVisibility();
   document.getElementById('supplierModalOverlay').classList.remove('hidden');
+}
+// إظهار زر «من جهات الاتصال» فقط على الأجهزة اللي بتدعم Contact Picker API (أندرويد كروم)
+function updateContactPickerVisibility() {
+  const btn = document.getElementById('pickContactBtn');
+  if (!btn) return;
+  const supported = ('contacts' in navigator) && typeof navigator.contacts.select === 'function';
+  btn.style.display = supported ? '' : 'none';
+}
+// جلب اسم ورقم هاتف المورد من جهات اتصال الموبايل مباشرة
+async function pickSupplierContact() {
+  try {
+    if (!('contacts' in navigator) || typeof navigator.contacts.select !== 'function') {
+      showToast('جلب جهات الاتصال غير مدعوم على هذا الجهاز — اكتب الرقم يدوياً');
+      return;
+    }
+    const contacts = await navigator.contacts.select(['name', 'tel'], { multiple: false });
+    if (!contacts || !contacts.length) return; // المستخدم ألغى
+    const c = contacts[0];
+    const name = (c.name && c.name[0]) || '';
+    const tel = (c.tel && c.tel[0]) || '';
+    if (name) document.getElementById('supplierName').value = name;
+    if (tel) document.getElementById('supplierPhone').value = tel.replace(/[^\d+]/g, '');
+    showToast('تم جلب البيانات من جهة الاتصال');
+  } catch (err) {
+    // المستخدم رفض الإذن أو ألغى — مفيش حاجة تتغير
+    if (err && err.name !== 'AbortError' && err.name !== 'NotAllowedError') {
+      showToast('تعذر جلب جهة الاتصال — اكتب الرقم يدوياً');
+    }
+  }
 }
 function editSupplier(id) {
   const s = SUPPLIERS.find(x => x.id === id);
@@ -1172,6 +1202,7 @@ function editSupplier(id) {
   document.getElementById('supplierPhone').value = s.phone || '';
   document.getElementById('supplierAddress').value = s.address || '';
   document.getElementById('supplierNotes').value = s.notes || '';
+  updateContactPickerVisibility();
   document.getElementById('supplierModalOverlay').classList.remove('hidden');
   // إظهار زر الحذف عند التعديل
   document.getElementById('deleteSupplierBtn').style.display = 'block';

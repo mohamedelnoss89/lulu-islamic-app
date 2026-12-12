@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=1.4.3">
+<link rel="stylesheet" href="styles.css?v=1.4.4">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -485,7 +485,7 @@
           <div class="settings-card">
             <div class="settings-section-title">ℹ️ معلومات التطبيق</div>
             <div class="settings-row"><span>الاسم</span><span>إدارة وتوجيه المحل</span></div>
-            <div class="settings-row"><span>الإصدار</span><span>1.4.3</span></div>
+            <div class="settings-row"><span>الإصدار</span><span>1.4.4</span></div>
             <div class="settings-row"><span>قاعدة البيانات</span><span>SQLite v1</span></div>
           </div>
         </div>
@@ -602,7 +602,7 @@
   <div class="modal modal-wide">
     <div class="modal-title" id="supplierModalTitle">إضافة مورد</div>
     <div class="form-field"><label>الاسم *</label><input type="text" id="supplierName" class="modal-input"></div>
-    <div class="form-field"><label>الهاتف</label><input type="text" id="supplierPhone" class="modal-input"></div>
+    <div class="form-field"><label>الهاتف</label><div class="phone-row"><input type="text" id="supplierPhone" class="modal-input" inputmode="tel"><button type="button" class="upload-btn contact-btn" id="pickContactBtn" onclick="pickSupplierContact()">📱 من جهات الاتصال</button></div></div>
     <div class="form-field"><label>العنوان</label><input type="text" id="supplierAddress" class="modal-input"></div>
     <div class="form-field"><label>ملاحظات</label><input type="text" id="supplierNotes" class="modal-input"></div>
     <div class="modal-actions">
@@ -724,6 +724,6 @@
   </div>
 </div>
 
-<script src="app.js?v=1.5.2"></script>
+<script src="app.js?v=1.5.3"></script>
 </body>
 </html>
