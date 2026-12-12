@@ -641,22 +641,53 @@ function useTemplate(idx) {
   showToast('تم اختيار: ' + t.name);
 }
 
+// ===== ضغط الصور تلقائياً =====
+// كاميرا الموبايل بتطلع صور 4-12 ميجا — نضغطها داخل التطبيق بدل رفضها
+// تصغير لـ 1280 بكسل + ضغط JPEG بجودة 82% = صورة واضحة بحجم صغير يخزن بأمان
+function compressImageFile(file, callback) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    // الصور الصغيرة أصلاً تُستخدم زي ما هي (نحافظ على شفافية PNG)
+    if (file.size < 150 * 1024) { callback(e.target.result); return; }
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const MAX = 1280;
+        let w = img.width, h = img.height;
+        if (w > MAX || h > MAX) {
+          const scale = Math.min(MAX / w, MAX / h);
+          w = Math.max(1, Math.round(w * scale));
+          h = Math.max(1, Math.round(h * scale));
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        callback(canvas.toDataURL('image/jpeg', 0.82));
+      } catch (err) {
+        callback(e.target.result); // فشل الضغط → نستخدم الصورة الأصلية
+      }
+    };
+    img.onerror = () => callback(e.target.result);
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
 // ===== رفع صورة المنتج =====
 function handleItemImageUpload(event) {
   const file = event.target.files[0];
   if (!file) return;
   if (!file.type.startsWith('image/')) { showToast('اختر ملف صورة'); return; }
-  if (file.size > 2 * 1024 * 1024) { showToast('الصورة كبيرة - حد أقصى 2 ميجا'); return; }
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    itemImageData = e.target.result;
+  compressImageFile(file, (dataUrl) => {
+    if (dataUrl.length > 2.8 * 1024 * 1024) { showToast('الصورة كبيرة جداً — جرّب صورة أصغر'); return; }
+    itemImageData = dataUrl;
     const img = document.getElementById('itemImageImg');
     img.src = itemImageData;
     img.style.display = 'block';
     document.getElementById('itemImagePlaceholder').style.display = 'none';
     document.getElementById('removeImageBtn').style.display = 'block';
-  };
-  reader.readAsDataURL(file);
+    showToast('تم تجهيز الصورة');
+  });
 }
 
 function removeItemImage() {
@@ -1927,16 +1958,14 @@ function handleAuthImageUpload(event) {
   const file = event.target.files[0];
   if (!file) return;
   if (!file.type.startsWith('image/')) { showToast('اختر ملف صورة'); return; }
-  if (file.size > 2 * 1024 * 1024) { showToast('الصورة كبيرة - حد أقصى 2 ميجا'); return; }
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    userDataImage = e.target.result;
+  compressImageFile(file, (dataUrl) => {
+    if (dataUrl.length > 2.8 * 1024 * 1024) { showToast('الصورة كبيرة جداً — جرّب صورة أصغر'); return; }
+    userDataImage = dataUrl;
     const img = document.getElementById('authImagePreview');
     img.src = userDataImage;
     img.style.display = 'block';
     document.getElementById('authImagePlaceholder').style.display = 'none';
-  };
-  reader.readAsDataURL(file);
+  });
 }
 
 // ===== حسابات المستخدمين المسجلين =====
@@ -2039,16 +2068,14 @@ function handleSetupImageUpload(event) {
   const file = event.target.files[0];
   if (!file) return;
   if (!file.type.startsWith('image/')) { showToast('اختر ملف صورة'); return; }
-  if (file.size > 2 * 1024 * 1024) { showToast('الصورة كبيرة'); return; }
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    storeImage = e.target.result;
+  compressImageFile(file, (dataUrl) => {
+    if (dataUrl.length > 2.8 * 1024 * 1024) { showToast('الصورة كبيرة جداً — جرّب صورة أصغر'); return; }
+    storeImage = dataUrl;
     const img = document.getElementById('setupImagePreview');
     img.src = storeImage;
     img.style.display = 'block';
     document.getElementById('setupImagePlaceholder').style.display = 'none';
-  };
-  reader.readAsDataURL(file);
+  });
 }
 
 function completeSetup() {
