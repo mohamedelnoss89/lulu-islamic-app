@@ -2202,8 +2202,12 @@ function showUserProfile() {
   const nameEl = document.getElementById('profileName');
   const emailEl = document.getElementById('profileEmail');
   const phoneEl = document.getElementById('profilePhone');
+  const phoneChip = document.getElementById('profilePhoneChip');
   const loginTimeEl = document.getElementById('profileLoginTime');
+  const sinceEl = document.getElementById('profileSince');
   const storeNameEl = document.getElementById('profileStoreName');
+  const storeTypeEl = document.getElementById('profileStoreType');
+  const logoBox = document.getElementById('storeLogoBox');
 
   // Avatar
   if (avatar) {
@@ -2219,15 +2223,104 @@ function showUserProfile() {
   if (nameEl) nameEl.textContent = currentUser.name || 'مستخدم';
   if (emailEl) emailEl.textContent = currentUser.email || 'لا يوجد';
   if (phoneEl) phoneEl.textContent = currentUser.phone || 'لا يوجد';
+  if (phoneChip) phoneChip.href = currentUser.phone ? 'tel:' + currentUser.phone : '#';
   if (loginTimeEl) {
     try {
       const dt = new Date(currentUser.loginTime);
-      loginTimeEl.textContent = dt.toLocaleString('ar-EG');
+      loginTimeEl.textContent = dt.toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     } catch { loginTimeEl.textContent = currentUser.loginTime || 'لا يوجد'; }
   }
+  // عضو منذ: من بيانات الحساب المسجل أو من وقت إنشاء الجلسة
+  let since = currentUser.createdAt;
+  if (!since) {
+    const u = getRegisteredUsers().find(x => (x.email || '').toLowerCase() === (currentUser.email || '').toLowerCase());
+    if (u && u.createdAt) since = u.createdAt;
+  }
+  if (sinceEl) {
+    try { sinceEl.textContent = since ? new Date(since).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'; }
+    catch { sinceEl.textContent = since || '—'; }
+  }
   if (storeNameEl) storeNameEl.textContent = (storeProfile && storeProfile.name) ? storeProfile.name : 'لم يُعد بعد';
-
+  if (storeTypeEl) storeTypeEl.textContent = (storeProfile && storeProfile.businessType) ? (storeProfile.businessType + (storeProfile.currency ? ' — ' + storeProfile.currency : '')) : 'اختر نوع التجارة من الإعدادات';
+  if (logoBox) {
+    logoBox.innerHTML = '';
+    if (storeProfile && storeProfile.image) {
+      const img = document.createElement('img');
+      img.src = storeProfile.image;
+      logoBox.appendChild(img);
+    } else {
+      logoBox.textContent = '🏪';
+    }
+  }
+  toggleProfileEdit(false);
   document.getElementById('userProfileModal').classList.remove('hidden');
+}
+
+// تغيير صورة المستخدم من صفحة حسابي
+function handleProfileImageUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) { showToast('اختر ملف صورة'); return; }
+  compressImageFile(file, (dataUrl) => {
+    if (dataUrl.length > 2.8 * 1024 * 1024) { showToast('الصورة كبيرة جداً — جرّب صورة أصغر'); return; }
+    currentUser.image = dataUrl;
+    // مزامنة الصورة مع الحساب المسجل
+    const users = getRegisteredUsers();
+    const idx = users.findIndex(u => (u.email || '').toLowerCase() === (currentUser.email || '').toLowerCase());
+    if (idx > -1) { users[idx].image = dataUrl; saveRegisteredUsers(users); }
+    saveUserSession();
+    showUserProfile();   // تحديث الأفاتار فوراً
+    fillProfile();       // تحديث بطاقة الإعدادات
+    showToast('تم تحديث صورة الحساب');
+  });
+}
+
+// تغيير صورة/شعار المحل من صفحة حسابي
+function handleStoreLogoUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) { showToast('اختر ملف صورة'); return; }
+  if (!storeProfile) storeProfile = {};
+  compressImageFile(file, (dataUrl) => {
+    if (dataUrl.length > 2.8 * 1024 * 1024) { showToast('الصورة كبيرة جداً — جرّب صورة أصغر'); return; }
+    storeProfile.image = dataUrl;
+    saveUserSession();
+    showUserProfile();   // تحديث الشعار فوراً
+    fillProfile();
+    showToast('تم تحديث صورة المحل');
+  });
+}
+
+// إظهار/إخفاء نموذج تعديل الاسم والهاتف داخل البطاقة
+function toggleProfileEdit(show) {
+  const row = document.getElementById('profileEditRow');
+  if (!row) return;
+  if (show && currentUser) {
+    document.getElementById('editNameInput').value = currentUser.name || '';
+    document.getElementById('editPhoneInput').value = currentUser.phone || '';
+    row.classList.remove('hidden');
+  } else {
+    row.classList.add('hidden');
+  }
+}
+
+// حفظ تعديلات الاسم والهاتف
+function saveProfileEdits() {
+  if (!currentUser) return;
+  const name = document.getElementById('editNameInput').value.trim();
+  const phone = document.getElementById('editPhoneInput').value.trim();
+  if (!name) { showToast('أدخل الاسم'); return; }
+  if (phone && !/^[\d+\-\s]{5,}$/.test(phone)) { showToast('رقم الهاتف غير صحيح'); return; }
+  currentUser.name = name;
+  currentUser.phone = phone;
+  const users = getRegisteredUsers();
+  const idx = users.findIndex(u => (u.email || '').toLowerCase() === (currentUser.email || '').toLowerCase());
+  if (idx > -1) { users[idx].name = name; users[idx].phone = phone; saveRegisteredUsers(users); }
+  saveUserSession();
+  toggleProfileEdit(false);
+  showUserProfile();
+  fillProfile();
+  showToast('تم حفظ بياناتك');
 }
 
 function closeUserProfile() {

@@ -602,6 +602,38 @@ input:checked + .slider::before { transform: translateX(-20px); }
 .phone-row { display: flex; gap: 8px; align-items: stretch; }
 .phone-row .modal-input { flex: 1; min-width: 0; }
 .contact-btn { white-space: nowrap; font-size: 13px; padding: 0 14px; }
+
+/* ===== صفحة حسابي (البروفايل الاحترافية) ===== */
+.profile-hero { display: flex; align-items: center; gap: 16px; padding: 16px; background: linear-gradient(135deg, rgba(33,150,243,.10), rgba(46,125,50,.06)); border: 1px solid var(--border); border-radius: 16px; margin-bottom: 12px; }
+.profile-avatar-wrap { position: relative; flex-shrink: 0; }
+.profile-avatar.big { width: 76px; height: 76px; border-radius: 50%; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 700; overflow: hidden; box-shadow: 0 6px 18px rgba(33,150,243,.35); }
+.profile-avatar.big img { width: 100%; height: 100%; object-fit: cover; }
+.avatar-edit-btn { position: absolute; bottom: -2px; left: -2px; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--surface); background: var(--primary); color: #fff; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1; }
+.avatar-edit-btn:active { transform: scale(.92); }
+.profile-hero .profile-info { flex: 1; min-width: 0; }
+.profile-hero .profile-name { font-size: 19px; font-weight: 800; color: var(--text); }
+.profile-hero .profile-email { font-size: 13px; color: var(--muted); margin-top: 2px; word-break: break-all; }
+.profile-phone-chip { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 6px 12px; background: rgba(46,125,50,.12); border: 1px solid rgba(46,125,50,.35); border-radius: 999px; color: var(--text); font-size: 13px; font-weight: 700; text-decoration: none; }
+.profile-phone-chip:active { background: rgba(46,125,50,.25); }
+.profile-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.profile-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.profile-card .pc-icon { font-size: 16px; }
+.profile-card .pc-label { font-size: 11px; color: var(--muted); }
+.profile-card b { font-size: 12.5px; color: var(--text); line-height: 1.4; }
+.store-profile-card { display: flex; align-items: center; gap: 14px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; margin-bottom: 12px; }
+.store-logo-wrap { position: relative; flex-shrink: 0; }
+.store-logo { width: 62px; height: 62px; border-radius: 16px; background: rgba(46,125,50,.12); border: 1px solid rgba(46,125,50,.3); display: flex; align-items: center; justify-content: center; font-size: 30px; overflow: hidden; }
+.store-logo img { width: 100%; height: 100%; object-fit: cover; }
+.store-logo-wrap .avatar-edit-btn { bottom: -4px; left: -4px; }
+.store-profile-info { flex: 1; min-width: 0; }
+.spc-badge { display: inline-block; font-size: 10px; font-weight: 700; color: var(--primary); background: rgba(33,150,243,.12); border: 1px solid rgba(33,150,243,.3); border-radius: 999px; padding: 2px 10px; margin-bottom: 4px; }
+.store-card-title { font-size: 16px; font-weight: 800; color: var(--text); }
+.store-card-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.profile-edit-row { background: var(--surface); border: 1px dashed var(--primary); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+.profile-edit-row label { display: block; font-size: 11px; color: var(--muted); margin: 8px 0 4px; }
+.profile-edit-row label:first-child { margin-top: 0; }
+.profile-edit-row .edit-actions { display: flex; gap: 8px; margin-top: 12px; }
+.profile-edit-row .edit-actions button { flex: 1; }
 .upload-btn.remove-btn { border-color: var(--out-stock); color: var(--out-stock); }
 .upload-btn.remove-btn:hover { background: var(--out-stock); color: white; }
 

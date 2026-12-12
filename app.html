@@ -485,7 +485,7 @@
           <div class="settings-card">
             <div class="settings-section-title">ℹ️ معلومات التطبيق</div>
             <div class="settings-row"><span>الاسم</span><span>إدارة وتوجيه المحل</span></div>
-            <div class="settings-row"><span>الإصدار</span><span>1.4.5</span></div>
+            <div class="settings-row"><span>الإصدار</span><span>1.4.6</span></div>
             <div class="settings-row"><span>قاعدة البيانات</span><span>SQLite v1</span></div>
           </div>
         </div>
@@ -704,26 +704,58 @@
 <!-- Modal بيانات المستخدم -->
 <div class="modal-overlay hidden" id="userProfileModal">
   <div class="modal modal-wide">
-    <div class="modal-title">👤 بيانات المستخدم</div>
-    <div class="profile-header">
-      <div class="profile-avatar" id="profileAvatar"></div>
+    <div class="modal-title">👤 حسابي</div>
+
+    <div class="profile-hero">
+      <div class="profile-avatar-wrap">
+        <div class="profile-avatar big" id="profileAvatar"></div>
+        <button type="button" class="avatar-edit-btn" onclick="document.getElementById('profileImageInput').click()" title="تغيير صورة المستخدم">📷</button>
+        <input type="file" id="profileImageInput" accept="image/*" style="display:none" onchange="handleProfileImageUpload(event)">
+      </div>
       <div class="profile-info">
         <div class="profile-name" id="profileName"></div>
         <div class="profile-email" id="profileEmail"></div>
+        <a class="profile-phone-chip" id="profilePhoneChip" href="tel:"><span>📱</span><span id="profilePhone"></span></a>
       </div>
     </div>
-    <div class="profile-details">
-      <div class="profile-row"><span class="profile-label">📱 الهاتف</span><span class="profile-value" id="profilePhone"></span></div>
-      <div class="profile-row"><span class="profile-label">🕐 آخر دخول</span><span class="profile-value" id="profileLoginTime"></span></div>
-      <div class="profile-row"><span class="profile-label">🏪 اسم المحل</span><span class="profile-value" id="profileStoreName"></span></div>
+
+    <div class="profile-cards">
+      <div class="profile-card"><span class="pc-icon">🕐</span><span class="pc-label">آخر دخول</span><b id="profileLoginTime">—</b></div>
+      <div class="profile-card"><span class="pc-icon">📅</span><span class="pc-label">عضو منذ</span><b id="profileSince">—</b></div>
     </div>
+
+    <div class="store-profile-card">
+      <div class="store-logo-wrap">
+        <div class="store-logo" id="storeLogoBox">🏪</div>
+        <button type="button" class="avatar-edit-btn" onclick="document.getElementById('storeLogoInput').click()" title="تغيير صورة المحل">📷</button>
+        <input type="file" id="storeLogoInput" accept="image/*" style="display:none" onchange="handleStoreLogoUpload(event)">
+      </div>
+      <div class="store-profile-info">
+        <div class="spc-badge">🏪 محلي</div>
+        <div class="store-card-title" id="profileStoreName">—</div>
+        <div class="store-card-sub" id="profileStoreType">—</div>
+      </div>
+    </div>
+
+    <div class="profile-edit-row hidden" id="profileEditRow">
+      <label>الاسم</label>
+      <input id="editNameInput" class="modal-input" placeholder="اسم المستخدم">
+      <label>رقم الهاتف</label>
+      <input id="editPhoneInput" class="modal-input" inputmode="tel" placeholder="رقم الهاتف">
+      <div class="edit-actions">
+        <button class="modal-cancel" onclick="toggleProfileEdit(false)">إلغاء</button>
+        <button class="modal-confirm" onclick="saveProfileEdits()">💾 حفظ</button>
+      </div>
+    </div>
+
     <div class="modal-actions">
       <button class="modal-cancel" onclick="closeUserProfile()">إغلاق</button>
-      <button class="modal-confirm" onclick="logout()" style="background:var(--out-stock)">🚪 تسجيل الخروج</button>
+      <button class="modal-confirm" onclick="toggleProfileEdit(true)" style="background:var(--primary)">✏️ تعديل البيانات</button>
+      <button class="modal-confirm" onclick="logout()" style="background:var(--out-stock)">🚪 خروج</button>
     </div>
   </div>
 </div>
 
-<script src="app.js?v=1.5.4"></script>
+<script src="app.js?v=1.5.5"></script>
 </body>
 </html>
