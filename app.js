@@ -47,6 +47,8 @@ let REVENUES = [];
 let EXPENSES = [];
 let SALES = [];
 let cashReserve = 0; // الدرج الاحتياطي
+let reserveLog = []; // سجل عمليات الدرج الاحتياطي
+let reserveSettings = { target: 0, autoPercent: 0, alert: false }; // إعدادات
 let nextSaleId = 1;
 const HISTORY = [];
 
@@ -66,6 +68,8 @@ function saveData() {
       expenses: EXPENSES,
       sales: SALES,
       cashReserve: cashReserve,
+      reserveLog: reserveLog,
+      reserveSettings: reserveSettings,
       counters: { nextMovementId, nextSaleId, nextSupplierId, nextPurchaseId },
     }));
   } catch (e) { console.error('خطأ في حفظ البيانات:', e); }
@@ -83,6 +87,8 @@ function loadData() {
     if (data.expenses) EXPENSES = data.expenses;
     if (data.sales) SALES = data.sales;
     if (typeof data.cashReserve === 'number') cashReserve = data.cashReserve;
+    if (data.reserveLog) reserveLog = data.reserveLog;
+    if (data.reserveSettings) reserveSettings = data.reserveSettings;
     if (data.counters) {
       nextMovementId = data.counters.nextMovementId || 1;
       nextSaleId = data.counters.nextSaleId || 1;
@@ -222,7 +228,7 @@ function recordMovement(itemId, type, qty, source = 'manual', notes = '') {
 }
 
 // ===== تبديل الشاشات =====
-const PERSIST_SCREENS = ['dashboard','inventory','restock','accounts','suppliers','purchases','reports','movements','sales','settings','itemdetail'];
+const PERSIST_SCREENS = ['dashboard','inventory','restock','accounts','suppliers','purchases','reports','movements','sales','settings','itemdetail','reserve'];
 function showScreen(name) {
   // حفظ تاريخ التنقل لزرار الرجوع
   if (!suppressHistoryPush && currentScreenName && currentScreenName !== name) navHistory.push(currentScreenName);
@@ -253,6 +259,7 @@ function showScreen(name) {
   if (name === 'movements') renderMovementsLog();
   if (name === 'sales') renderSales();
   if (name === 'settings') renderSettings();
+  if (name === 'reserve') renderReserve();
 }
 
 // زرار الرجوع للخلف
@@ -920,11 +927,9 @@ function renderAccounts() {
   document.getElementById('accountsSummary').innerHTML = `
     <div class="summary-row"><span>إجمالي الإيرادات</span><span class="value" style="color:var(--revenue)">${fmtMoney(rev)}</span></div>
     <div class="summary-row"><span>إجمالي المصروفات</span><span class="value" style="color:var(--expense)">${fmtMoney(exp)}</span></div>
-    <div class="summary-row"><span>💵 الدرج الاحتياطي</span><span class="value" style="color:var(--low-stock)">${fmtMoney(cashReserve)}</span></div>
-    <div class="summary-row" style="border-top:2px solid var(--primary);padding-top:12px"><span><strong>صافي الدرج المتاح</strong></span><span class="value" style="color:${(net - cashReserve)>=0?'var(--primary)':'var(--expense)'};font-size:18px">${fmtMoney(net - cashReserve)}</span></div>
+    <div class="summary-row" style="border-top:2px solid var(--primary);padding-top:12px"><span><strong>صافي الدرج</strong></span><span class="value" style="color:${net>=0?'var(--primary)':'var(--expense)'};font-size:18px">${fmtMoney(net)}</span></div>
     <div style="display:flex;gap:6px;margin-top:12px">
-      <button class="supplier-btn" onclick="addToReserve()" style="flex:1;padding:8px;font-size:11px">➕ إضافة للدرج الاحتياطي</button>
-      <button class="supplier-btn" onclick="withdrawFromReserve()" style="flex:1;padding:8px;font-size:11px">➖ سحب من الدرج الاحتياطي</button>
+      <button class="supplier-btn" onclick="showScreen('reserve')" style="flex:1;padding:10px;font-size:12px;background:linear-gradient(135deg,var(--low-stock),#b8860b);color:white;border:none">💵 الدرج الاحتياطي: ${fmtMoney(cashReserve)}</button>
     </div>
   `;
   document.getElementById('revenuesList').innerHTML = REVENUES.length === 0 ? '<div class="alert-card" style="background:var(--surface)">لا توجد إيرادات</div>' : REVENUES.map(r => `<div class="txn-item txn-rev"><div class="txn-info"><div class="txn-desc">${r.desc}</div><div class="txn-sub">${r.time}</div></div><div style="display:flex;align-items:center;gap:8px"><span class="txn-amount">${fmtMoney(r.amount)}</span><button class="edit-icon-btn" onclick="deleteRevenue(${r.id})" title="حذف" style="width:28px;height:28px;border-radius:6px">🗑️</button></div></div>`).join('');
@@ -959,6 +964,15 @@ function confirmModal() {
   if (isNaN(amount) || amount <= 0) { showToast('أدخل مبلغاً صحيحاً'); return; }
   if (modalMode === 'revenue') {
     REVENUES.push({ id: Date.now(), amount, desc: desc || 'إيراد', time: nowTimeStr() });
+    // النسبة التلقائية للدرج الاحتياطي
+    if (reserveSettings.autoPercent > 0) {
+      const autoAmount = Math.round(amount * reserveSettings.autoPercent / 100);
+      if (autoAmount > 0) {
+        cashReserve += autoAmount;
+        reserveLog.unshift({ id: Date.now(), type: 'add', amount: autoAmount, balance: cashReserve, date: nowDateStr(), time: nowTimeStr(), auto: true });
+        showToast(`تمت إضافة ${reserveSettings.autoPercent}% تلقائياً للدرج الاحتياطي: ${fmtMoney(autoAmount)}`);
+      }
+    }
     showToast('تمت إضافة الإيراد');
   } else if (modalMode === 'expense') {
     const cat = document.getElementById('modalCategory').value;
@@ -980,26 +994,76 @@ function deleteRevenue(id) {
 
 // ===== الدرج الاحتياطي =====
 function addToReserve() {
-  const amount = prompt('كم تريد إضافة للدرج الاحتياطي؟\n(يُخصم من صافي الدرج)');
+  const amount = prompt('كم تريد إضافة للدرج الاحتياطي؟');
   if (amount === null) return;
   const n = parseFloat(amount);
   if (isNaN(n) || n <= 0) { showToast('مبلغ غير صحيح'); return; }
   cashReserve += n;
+  reserveLog.unshift({ id: Date.now(), type: 'add', amount: n, balance: cashReserve, date: nowDateStr(), time: nowTimeStr() });
   saveData();
-  renderAccounts(); renderDashboard();
+  renderReserve(); renderAccounts(); renderDashboard();
   showToast('تمت الإضافة للدرج الاحتياطي: ' + fmtMoney(n));
 }
 function withdrawFromReserve() {
   if (cashReserve <= 0) { showToast('الدرج الاحتياطي فارغ'); return; }
-  const amount = prompt('كم تريد سحب من الدرج الاحتياطي؟\n(يُضاف لصافي الدرج)\nالمتاح: ' + fmtMoney(cashReserve));
+  const amount = prompt('كم تريد سحب من الدرج الاحتياطي؟\nالمتاح: ' + fmtMoney(cashReserve));
   if (amount === null) return;
   const n = parseFloat(amount);
   if (isNaN(n) || n <= 0) { showToast('مبلغ غير صحيح'); return; }
   if (n > cashReserve) { showToast('المبلغ أكبر من المتاح'); return; }
   cashReserve -= n;
+  reserveLog.unshift({ id: Date.now(), type: 'withdraw', amount: n, balance: cashReserve, date: nowDateStr(), time: nowTimeStr() });
   saveData();
-  renderAccounts(); renderDashboard();
+  renderReserve(); renderAccounts(); renderDashboard();
   showToast('تم السحب من الدرج الاحتياطي: ' + fmtMoney(n));
+}
+
+// عرض شاشة الدرج الاحتياطي
+function renderReserve() {
+  document.getElementById('reserveValue').textContent = fmtMoney(cashReserve);
+
+  // تعبئة الإعدادات
+  const targetInput = document.getElementById('reserveTarget');
+  const autoInput = document.getElementById('reserveAutoPercent');
+  const alertCheckbox = document.getElementById('reserveAlert');
+  if (targetInput) targetInput.value = reserveSettings.target || '';
+  if (autoInput) autoInput.value = reserveSettings.autoPercent || '';
+  if (alertCheckbox) alertCheckbox.checked = reserveSettings.alert || false;
+
+  // تنبيه نقص الاحتياطي
+  const alertMsg = document.getElementById('reserveAlertMsg');
+  if (alertMsg) {
+    const showAlert = reserveSettings.alert && reserveSettings.target > 0 && cashReserve < reserveSettings.target;
+    alertMsg.style.display = showAlert ? 'block' : 'none';
+  }
+
+  // سجل العمليات
+  const logEl = document.getElementById('reserveLogList');
+  if (logEl) {
+    logEl.innerHTML = reserveLog.length === 0
+      ? '<div class="alert-card" style="background:var(--surface)">لا توجد عمليات بعد</div>'
+      : reserveLog.map(l => {
+          const isInflow = l.type === 'add';
+          const color = isInflow ? 'var(--in-stock)' : 'var(--out-stock)';
+          const icon = isInflow ? '➕' : '➖';
+          const label = isInflow ? 'إضافة' : 'سحب';
+          return `<div class="txn-item" style="border-color:${color}33"><div class="txn-info"><div class="txn-desc">${icon} ${label}</div><div class="txn-sub">${l.date} ${l.time} | الرصيد: ${fmtMoney(l.balance)}</div></div><span class="txn-amount" style="color:${color}">${isInflow ? '+' : '-'}${fmtMoney(l.amount)}</span></div>`;
+        }).join('');
+  }
+}
+
+// حفظ إعدادات الدرج الاحتياطي
+function saveReserveSettings() {
+  reserveSettings.target = parseFloat(document.getElementById('reserveTarget').value) || 0;
+  reserveSettings.autoPercent = parseFloat(document.getElementById('reserveAutoPercent').value) || 0;
+  reserveSettings.alert = document.getElementById('reserveAlert').checked;
+  saveData();
+  // تحديث تنبيه النقص
+  const alertMsg = document.getElementById('reserveAlertMsg');
+  if (alertMsg) {
+    const showAlert = reserveSettings.alert && reserveSettings.target > 0 && cashReserve < reserveSettings.target;
+    alertMsg.style.display = showAlert ? 'block' : 'none';
+  }
 }
 // حذف مصروف
 function deleteExpense(id) {

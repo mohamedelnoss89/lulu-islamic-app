@@ -314,6 +314,54 @@
         <button class="fab" onclick="openAddPurchase()" title="فاتورة شراء جديدة">+</button>
       </div>
 
+      <!-- ===== الدرج الاحتياطي ===== -->
+      <div class="screen hidden" id="screen-reserve">
+        <div class="appbar">
+          <button class="icon-btn" onclick="showScreen('accounts')">←</button>
+          <div class="appbar-title">الدرج الاحتياطي</div>
+          <div class="appbar-actions">
+            <button class="icon-btn" onclick="toggleTheme()" id="themeBtn2">🌙</button>
+          </div>
+        </div>
+        <div class="screen-body">
+          <!-- بطاقة المبلغ الحالي -->
+          <div class="net-card" id="reserveCard" style="background:linear-gradient(135deg,var(--low-stock),#b8860b)">
+            <div><div class="net-label">رصيد الدرج الاحتياطي</div><div class="net-value" id="reserveValue">0 ج.م</div></div>
+            <div class="net-icon">💵</div>
+          </div>
+
+          <!-- أزرار التحكم -->
+          <div class="action-buttons">
+            <button class="btn-revenue" onclick="addToReserve()">➕ إضافة</button>
+            <button class="btn-expense" onclick="withdrawFromReserve()">➖ سحب</button>
+          </div>
+
+          <!-- إعدادات الدرج الاحتياطي -->
+          <div class="settings-card">
+            <div class="settings-section-title">⚙️ إعدادات الدرج الاحتياطي</div>
+            <div class="form-field">
+              <label>المبلغ المستهدف للدرج الاحتياطي</label>
+              <input type="number" id="reserveTarget" class="modal-input" placeholder="0" oninput="saveReserveSettings()">
+            </div>
+            <div class="form-field">
+              <label>نسبة تلقائية من كل إيراد (%)</label>
+              <input type="number" id="reserveAutoPercent" class="modal-input" placeholder="0" min="0" max="100" oninput="saveReserveSettings()">
+            </div>
+            <div class="settings-row">
+              <span>تنبيه عند نقص الاحتياطي</span>
+              <label class="switch"><input type="checkbox" id="reserveAlert" onchange="saveReserveSettings()"><span class="slider"></span></label>
+            </div>
+            <div id="reserveAlertMsg" style="display:none;font-size:11px;color:var(--out-stock);margin-top:8px;padding:8px;background:var(--out-stock-bg);border-radius:8px">
+              ⚠ الرصيد أقل من المستهدف!
+            </div>
+          </div>
+
+          <!-- سجل عمليات الدرج الاحتياطي -->
+          <div class="section-title">سجل العمليات</div>
+          <div id="reserveLogList"></div>
+        </div>
+      </div>
+
       <!-- ===== التقارير ===== -->
       <div class="screen hidden" id="screen-reports">
         <div class="appbar"><div class="appbar-title">التقارير والتحليلات</div></div>
@@ -684,6 +732,6 @@
   </div>
 </div>
 
-<script src="app.js?v=1.4.9"></script>
+<script src="app.js?v=1.5.0"></script>
 </body>
 </html>
