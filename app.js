@@ -133,6 +133,7 @@ let selectedEmoji = '🧴';
 let stocktakeItemId = null;
 let paymentSupplierId = null;
 let purchaseLines = [];
+let saleLines = [];
 let nextSupplierId = 1;
 let nextPurchaseId = 1;
 let itemImageData = null;
@@ -1047,9 +1048,43 @@ function renderReserve() {
           const color = isInflow ? 'var(--in-stock)' : 'var(--out-stock)';
           const icon = isInflow ? '➕' : '➖';
           const label = isInflow ? 'إضافة' : 'سحب';
-          return `<div class="txn-item" style="border-color:${color}33"><div class="txn-info"><div class="txn-desc">${icon} ${label}</div><div class="txn-sub">${l.date} ${l.time} | الرصيد: ${fmtMoney(l.balance)}</div></div><span class="txn-amount" style="color:${color}">${isInflow ? '+' : '-'}${fmtMoney(l.amount)}</span></div>`;
+          const autoTag = l.auto ? ' (تلقائي)' : '';
+          return `<div class="txn-item" style="border-color:${color}33"><div class="txn-info"><div class="txn-desc">${icon} ${label}${autoTag}</div><div class="txn-sub">${l.date} ${l.time} | الرصيد: ${fmtMoney(l.balance)}</div></div><div style="display:flex;align-items:center;gap:8px"><span class="txn-amount" style="color:${color}">${isInflow ? '+' : '-'}${fmtMoney(l.amount)}</span><button class="edit-icon-btn" onclick="deleteReserveLog(${l.id})" title="حذف" style="width:28px;height:28px;border-radius:6px">🗑️</button></div></div>`;
         }).join('');
+    // زر تصفير الدرج
+    if (cashReserve > 0) {
+      logEl.innerHTML += `<button class="delete-item-btn" onclick="clearReserve()" style="margin-top:12px">🗑️ تصفير الدرج الاحتياطي بالكامل</button>`;
+    }
   }
+}
+
+// حذف عملية من سجل الدرج الاحتياطي
+function deleteReserveLog(id) {
+  const entry = reserveLog.find(e => e.id === id);
+  if (!entry) return;
+  if (!confirm('حذف هذه العملية؟\nسيتم تعديل رصيد الدرج الاحتياطي.')) return;
+  // عكس أثر العملية
+  if (entry.type === 'add') {
+    cashReserve -= entry.amount;
+  } else {
+    cashReserve += entry.amount;
+  }
+  if (cashReserve < 0) cashReserve = 0;
+  reserveLog = reserveLog.filter(e => e.id !== id);
+  saveData();
+  renderReserve(); renderAccounts(); renderDashboard();
+  showToast('تم حذف العملية');
+}
+
+// تصفير الدرج الاحتياطي
+function clearReserve() {
+  if (cashReserve <= 0) { showToast('الدرج فارغ'); return; }
+  if (!confirm('⚠ تصفير الدرج الاحتياطي بالكامل؟\nسيصبح الرصيد صفر.')) return;
+  cashReserve = 0;
+  reserveLog = [];
+  saveData();
+  renderReserve(); renderAccounts(); renderDashboard();
+  showToast('تم تصفير الدرج الاحتياطي');
 }
 
 // حفظ إعدادات الدرج الاحتياطي
@@ -1099,7 +1134,7 @@ function renderSuppliers() {
   document.getElementById('suppliersList').innerHTML = SUPPLIERS.map(s => `
     <div class="supplier-card">
       <div class="supplier-header">
-        <div><div class="supplier-name">${s.name}</div><div class="supplier-phone">📞 ${s.phone || 'بدون'}</div></div>
+        <div><div class="supplier-name">${s.name}</div><div class="supplier-phone">📞 ${s.phone ? `<a href="tel:${s.phone}" style="color:inherit;text-decoration:none">${s.phone}</a>` : 'بدون'}</div></div>
         <div class="status-badge ${s.balance > 0 ? 'badge-out' : 'badge-available'}"><span class="dot" style="background:${s.balance > 0 ? 'var(--out-stock)' : 'var(--in-stock)'}"></span>${s.balance > 0 ? 'مستحق' : 'خالص'}</div>
       </div>
       <div class="supplier-stats">
@@ -1354,6 +1389,23 @@ function renderSales() {
   document.getElementById('salesList').innerHTML = todaySales.length === 0
     ? '<div class="alert-card" style="background:var(--surface)">لا توجد مبيعات اليوم</div>'
     : todaySales.map(s => {
+        // لو بيع متعدد البنود
+        if (s.lines && s.lines.length > 0) {
+          const itemsSummary = s.lines.map(l => `${l.itemName} (${fmtQty(l.qty)})`).join('، ');
+          return `<div class="sale-item ${s.paymentType === 'credit' ? 'credit' : ''}">
+            <div style="font-size:24px">🛒</div>
+            <div class="sale-item-info-text">
+              <div class="sale-item-name">${s.lines.length} صنف: ${itemsSummary}</div>
+              <div class="sale-item-sub">${s.paymentType === 'cash' ? '💵 نقدي' : '🧾 آجل'}${s.customer ? ' | ' + s.customer : ''} | ${s.time}</div>
+              <div class="sale-item-profit">ربح: ${fmtMoney(s.profit)}</div>
+            </div>
+            <div style="text-align:left">
+              <div class="sale-item-amount">${fmtMoney(s.total)}</div>
+              <button class="edit-icon-btn" onclick="deleteSale(${s.id})" title="حذف" style="width:28px;height:28px;border-radius:6px;margin-top:4px">🗑️</button>
+            </div>
+          </div>`;
+        }
+        // بيع بند واحد (نسخة قديمة)
         const item = s.itemId ? ITEMS.find(i => i.id === s.itemId) : null;
         const itemName = s.itemName || (item ? item.name : 'صنف');
         const itemImg = item ? (item.image ? `<img class="item-img-preview" src="${item.image}" style="width:32px;height:32px">` : item.emoji) : '📦';
@@ -1373,46 +1425,55 @@ function renderSales() {
 }
 
 function openNewSale() {
-  document.getElementById('saleItem').value = '';
-  document.getElementById('saleQty').value = '1';
-  document.getElementById('salePrice').value = '0';
+  saleLines = [];
   document.getElementById('salePaymentType').value = 'cash';
   document.getElementById('saleCustomer').value = '';
   document.getElementById('saleNotes').value = '';
-  document.getElementById('saleItemInfo').classList.remove('show');
-  document.getElementById('saleItemInfo').innerHTML = '';
-  calcSaleTotal();
+  addSaleLine();
   document.getElementById('saleModalOverlay').classList.remove('hidden');
 }
+function closeSaleModal() { document.getElementById('saleModalOverlay').classList.add('hidden'); saleLines = []; }
 
-function closeSaleModal() { document.getElementById('saleModalOverlay').classList.add('hidden'); }
+function addSaleLine() {
+  saleLines.push({ itemName: '', qty: 1, unitPrice: 0 });
+  renderSaleLines();
+}
+function removeSaleLine(idx) { saleLines.splice(idx, 1); renderSaleLines(); }
+function updateSaleLine(idx, field, value) {
+  if (field === 'itemName') {
+    saleLines[idx].itemName = value;
+  } else {
+    saleLines[idx][field] = parseFloat(value) || 0;
+  }
+  const subtotal = saleLines[idx].qty * saleLines[idx].unitPrice;
+  const subEl = document.querySelector(`#saleLinesContainer .purchase-line:nth-child(${idx + 1}) .purchase-line-sub span`);
+  if (subEl) subEl.textContent = `الإجمالي الفرعي: ${fmtMoney(subtotal)}`;
+  calcSaleTotal();
+}
 
-function onSaleItemChange() {
-  const name = document.getElementById('saleItem').value.trim().toLowerCase();
-  const item = ITEMS.find(i => i.name.toLowerCase() === name);
-  const infoEl = document.getElementById('saleItemInfo');
-  if (!item || !name) {
-    infoEl.classList.remove('show');
-    infoEl.innerHTML = '';
-    calcSaleTotal();
-    return;
-  }
-  infoEl.classList.add('show');
-  infoEl.innerHTML = `المتاح: <strong>${fmtQty(item.balance)} ${item.unit}</strong> | تكلفة الوحدة: <strong>${item.costPrice} ج.م</strong> | السعر المقترح: <strong>${Math.ceil(item.costPrice * 1.3)} ج.م</strong>`;
-  // اقتراح سعر بيع = التكلفة × 1.3
-  if (!parseFloat(document.getElementById('salePrice').value)) {
-    document.getElementById('salePrice').value = Math.ceil(item.costPrice * 1.3);
-  }
+function renderSaleLines() {
+  const container = document.getElementById('saleLinesContainer');
+  container.innerHTML = saleLines.map((line, idx) => {
+    const subtotal = line.qty * line.unitPrice;
+    return `<div class="purchase-line">
+      <div class="purchase-line-row">
+        <input type="text" placeholder="اكتب اسم الصنف" value="${line.itemName || ''}" oninput="updateSaleLine(${idx},'itemName',this.value)">
+        <input type="number" placeholder="كمية" value="${line.qty}" min="0" oninput="updateSaleLine(${idx},'qty',this.value)">
+        <input type="number" placeholder="سعر بيع" value="${line.unitPrice}" min="0" oninput="updateSaleLine(${idx},'unitPrice',this.value)">
+      </div>
+      <div class="purchase-line-sub"><span>الإجمالي الفرعي: ${fmtMoney(subtotal)}</span><button class="purchase-line-del" onclick="removeSaleLine(${idx})">🗑️</button></div>
+    </div>`;
+  }).join('');
   calcSaleTotal();
 }
 
 function calcSaleTotal() {
-  const qty = parseFloat(document.getElementById('saleQty').value) || 0;
-  const price = parseFloat(document.getElementById('salePrice').value) || 0;
-  const name = document.getElementById('saleItem').value.trim().toLowerCase();
-  const item = ITEMS.find(i => i.name.toLowerCase() === name);
-  const total = qty * price;
-  const cost = item ? qty * item.costPrice : 0;
+  const total = saleLines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
+  let cost = 0;
+  saleLines.forEach(l => {
+    const item = ITEMS.find(i => i.name.toLowerCase() === (l.itemName || '').toLowerCase());
+    if (item) cost += l.qty * item.costPrice;
+  });
   const profit = total - cost;
   document.getElementById('saleTotal').textContent = fmtMoney(total);
   document.getElementById('saleProfit').textContent = fmtMoney(profit);
@@ -1420,49 +1481,57 @@ function calcSaleTotal() {
 }
 
 function confirmSale() {
-  const itemName = document.getElementById('saleItem').value.trim();
-  const qty = parseFloat(document.getElementById('saleQty').value);
-  const unitPrice = parseFloat(document.getElementById('salePrice').value);
+  const validLines = saleLines.filter(l => l.itemName && l.itemName.trim() && l.qty > 0);
+  if (validLines.length === 0) { showToast('أضف صنفاً واحداً على الأقل'); return; }
   const paymentType = document.getElementById('salePaymentType').value;
   const customer = document.getElementById('saleCustomer').value.trim();
   const notes = document.getElementById('saleNotes').value.trim();
-  if (!itemName) { showToast('اكتب اسم الصنف'); return; }
-  if (isNaN(qty) || qty <= 0) { showToast('أدخل كمية صحيحة'); return; }
-  if (isNaN(unitPrice) || unitPrice < 0) { showToast('أدخل سعر صحيح'); return; }
-  // البحث عن الصنف بالاسم
-  const item = ITEMS.find(i => i.name.toLowerCase() === itemName.toLowerCase());
-  // لو الصنف موجود، تحقق من الرصيد
-  if (item && qty > item.balance) { showToast(`الكمية أكبر من المتاح (${fmtQty(item.balance)})`); return; }
+  const saleId = nextSaleId++;
+  let totalAll = 0, costAll = 0;
+  const linesData = [];
 
-  const total = qty * unitPrice;
-  const cost = item ? qty * item.costPrice : 0;
-  const profit = total - cost;
-  const itemId = item ? item.id : null;
-  const itemUnit = item ? item.unit : 'قطعة';
-  const displayName = item ? item.name : itemName;
+  validLines.forEach(l => {
+    const name = l.itemName.trim();
+    const item = ITEMS.find(i => i.name.toLowerCase() === name.toLowerCase());
+    if (item && l.qty > item.balance) { showToast(`الكمية أكبر من المتاح لـ ${name} (${fmtQty(item.balance)})`); return; }
+    const total = l.qty * l.unitPrice;
+    const cost = item ? l.qty * item.costPrice : 0;
+    const profit = total - cost;
+    totalAll += total;
+    costAll += cost;
+    linesData.push({ itemId: item ? item.id : null, itemName: name, qty: l.qty, unitPrice: l.unitPrice, total, cost, profit, unit: item ? item.unit : 'قطعة' });
+    // خصم من المخزون
+    if (item) recordMovement(item.id, 'withdrawal', l.qty, 'sale', 'بيع #' + saleId);
+  });
 
-  // 1. تسجيل البيع
+  if (linesData.length === 0) return;
+
+  const profitAll = totalAll - costAll;
+  // تسجيل البيع
   SALES.unshift({
-    id: nextSaleId++, itemId: itemId, itemName: displayName, qty, unitPrice, total, cost, profit,
+    id: saleId, lines: linesData, total: totalAll, cost: costAll, profit: profitAll,
     paymentType, customer, date: nowDateStr(), time: nowTimeStr(), notes,
   });
 
-  // 2. خصم من المخزون (لو الصنف موجود)
-  if (item) {
-    recordMovement(itemId, 'withdrawal', qty, 'sale', 'بيع #' + (nextSaleId - 1));
-  }
-
-  // 3. إضافة إيراد للحسابات (النقدي فقط)
+  // إضافة إيراد (النقدي فقط)
   if (paymentType === 'cash') {
+    // النسبة التلقائية للدرج الاحتياطي
+    if (reserveSettings.autoPercent > 0) {
+      const autoAmount = Math.round(totalAll * reserveSettings.autoPercent / 100);
+      if (autoAmount > 0) {
+        cashReserve += autoAmount;
+        reserveLog.unshift({ id: Date.now(), type: 'add', amount: autoAmount, balance: cashReserve, date: nowDateStr(), time: nowTimeStr(), auto: true });
+      }
+    }
     REVENUES.push({
-      id: Date.now(), amount: total,
-      desc: `بيع: ${displayName} (${fmtQty(qty)} ${itemUnit})`,
+      id: Date.now(), amount: totalAll,
+      desc: `بيع #${saleId} (${linesData.length} صنف)`,
       time: nowTimeStr(),
     });
   }
 
   saveData();
-  showToast(`تم البيع: ${displayName} - ${fmtMoney(total)} (ربح: ${fmtMoney(profit)})`);
+  showToast(`تم البيع: ${fmtMoney(totalAll)} (ربح: ${fmtMoney(profitAll)})`);
   closeSaleModal();
   renderSales(); renderInventory(); renderDashboard(); renderAccounts();
 }

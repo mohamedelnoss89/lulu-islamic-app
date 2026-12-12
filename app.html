@@ -679,21 +679,11 @@
 <div class="modal-overlay hidden" id="saleModalOverlay">
   <div class="modal modal-wide">
     <div class="modal-title">🛒 بيع جديد</div>
-    <div class="form-field"><label>الصنف *</label>
-      <input type="text" id="saleItem" class="modal-input" placeholder="اكتب اسم الصنف" oninput="onSaleItemChange()">
-    </div>
-    <div id="saleItemInfo" class="sale-item-info"></div>
-    <div class="form-row">
-      <div class="form-field"><label>الكمية *</label><input type="number" id="saleQty" class="modal-input" value="1" min="1" oninput="calcSaleTotal()"></div>
-      <div class="form-field"><label>سعر البيع للوحدة *</label><input type="number" id="salePrice" class="modal-input" value="0" min="0" oninput="calcSaleTotal()"></div>
-    </div>
-    <div class="sale-total-row">
-      <span>الإجمالي:</span>
-      <span class="sale-total-value" id="saleTotal">0 ج.م</span>
-    </div>
-    <div class="sale-total-row">
-      <span>الربح المتوقع:</span>
-      <span class="sale-profit-value" id="saleProfit">0 ج.م</span>
+    <div id="saleLinesContainer"></div>
+    <button class="add-line-btn" onclick="addSaleLine()">+ إضافة صنف للبيع</button>
+    <div class="purchase-totals">
+      <div class="summary-row"><span>الإجمالي</span><span class="value" id="saleTotal" style="color:var(--primary)">0 ج.م</span></div>
+      <div class="summary-row"><span>الربح المتوقع</span><span class="value" id="saleProfit" style="color:var(--in-stock)">0 ج.م</span></div>
     </div>
     <div class="form-row">
       <div class="form-field"><label>نوع الدفع</label>
@@ -732,6 +722,6 @@
   </div>
 </div>
 
-<script src="app.js?v=1.5.0"></script>
+<script src="app.js?v=1.5.1"></script>
 </body>
 </html>
