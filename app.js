@@ -1904,6 +1904,7 @@ function initApp() {
     showScreen('dashboard');
   }
   updateUserAvatar();
+  updateShopAvatar();
 }
 
 // شاشة تنزيل التطبيق
@@ -1992,6 +1993,7 @@ function doLogin() {
   currentUser = { name: user.name, email: user.email, phone: user.phone || '', image: user.image || '', loginTime: new Date().toISOString() };
   saveUserSession();
   updateUserAvatar();
+  updateShopAvatar();
   showToast('مرحباً ' + user.name);
   initApp();
 }
@@ -2046,6 +2048,7 @@ function handleGoogleCredential(response) {
     currentUser = { name: user.name, email: user.email, phone: user.phone || '', image: user.image || '', loginTime: new Date().toISOString() };
     saveUserSession();
     updateUserAvatar();
+    updateShopAvatar();
     showToast('مرحباً ' + user.name);
     initApp();
   } catch (e) {
@@ -2109,11 +2112,11 @@ function updateStoreNameEverywhere() {
 // ===== بيانات العميل =====
 function fillProfile() {
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v || '—'; };
-  set('profileName', currentUser && currentUser.name);
-  set('profileEmail', currentUser && currentUser.email);
-  set('profilePhone', currentUser && currentUser.phone);
-  const img = document.getElementById('profileAvatar');
-  const icon = document.getElementById('profileIcon');
+  set('cardProfileName', currentUser && currentUser.name);
+  set('cardProfileEmail', currentUser && currentUser.email);
+  set('cardProfilePhone', currentUser && currentUser.phone);
+  const img = document.getElementById('cardProfileAvatar');
+  const icon = document.getElementById('cardProfileIcon');
   if (img && icon) {
     if (currentUser && currentUser.image) { img.src = currentUser.image; img.style.display = 'block'; icon.style.display = 'none'; }
     else { img.style.display = 'none'; icon.style.display = 'flex'; }
@@ -2156,6 +2159,7 @@ function saveStoreSettings() {
   if (curEl) storeProfile.currency = curEl.value;
   if (btEl && btEl.value) storeProfile.businessType = btEl.value;
   saveUserSession();
+  updateShopAvatar();
   showToast('تم حفظ بيانات المحل');
 }
 
@@ -2202,7 +2206,6 @@ function showUserProfile() {
   const nameEl = document.getElementById('profileName');
   const emailEl = document.getElementById('profileEmail');
   const phoneEl = document.getElementById('profilePhone');
-  const phoneChip = document.getElementById('profilePhoneChip');
   const loginTimeEl = document.getElementById('profileLoginTime');
   const sinceEl = document.getElementById('profileSince');
   const storeNameEl = document.getElementById('profileStoreName');
@@ -2221,9 +2224,11 @@ function showUserProfile() {
     }
   }
   if (nameEl) nameEl.textContent = currentUser.name || 'مستخدم';
-  if (emailEl) emailEl.textContent = currentUser.email || 'لا يوجد';
-  if (phoneEl) phoneEl.textContent = currentUser.phone || 'لا يوجد';
-  if (phoneChip) phoneChip.href = currentUser.phone ? 'tel:' + currentUser.phone : '#';
+  if (emailEl) emailEl.textContent = currentUser.email || '—';
+  if (phoneEl) {
+    phoneEl.textContent = currentUser.phone || '—';
+    phoneEl.href = currentUser.phone ? 'tel:' + currentUser.phone : '#';
+  }
   if (loginTimeEl) {
     try {
       const dt = new Date(currentUser.loginTime);
@@ -2254,6 +2259,24 @@ function showUserProfile() {
   }
   toggleProfileEdit(false);
   document.getElementById('userProfileModal').classList.remove('hidden');
+}
+
+// صورة المحل في شريط الشاشة الرئيسية جنب صورة المستخدم
+function updateShopAvatar() {
+  const btn = document.getElementById('shopAvatarBtn');
+  const icon = document.getElementById('shopAvatarIcon');
+  if (!btn || !icon) return;
+  if (storeProfile && storeProfile.image) {
+    icon.style.display = 'none';
+    let img = btn.querySelector('img');
+    if (!img) { img = document.createElement('img'); btn.appendChild(img); }
+    img.src = storeProfile.image;
+    img.alt = (storeProfile && storeProfile.name) || 'المحل';
+  } else {
+    if (btn.querySelector('img')) btn.querySelector('img').remove();
+    icon.style.display = 'block';
+    icon.textContent = (storeProfile && storeProfile.name) ? storeProfile.name.charAt(0) : '🏪';
+  }
 }
 
 // تغيير صورة المستخدم من صفحة حسابي
@@ -2287,6 +2310,7 @@ function handleStoreLogoUpload(event) {
     saveUserSession();
     showUserProfile();   // تحديث الشعار فوراً
     fillProfile();
+    updateShopAvatar();  // تحديث أيقونة المحل في الشاشة الرئيسية
     showToast('تم تحديث صورة المحل');
   });
 }

@@ -615,6 +615,16 @@ input:checked + .slider::before { transform: translateX(-20px); }
 .profile-hero .profile-email { font-size: 13px; color: var(--muted); margin-top: 2px; word-break: break-all; }
 .profile-phone-chip { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 6px 12px; background: rgba(46,125,50,.12); border: 1px solid rgba(46,125,50,.35); border-radius: 999px; color: var(--text); font-size: 13px; font-weight: 700; text-decoration: none; }
 .profile-phone-chip:active { background: rgba(46,125,50,.25); }
+/* ===== خانات البيانات (هاتف / بريد) داخل بطاقة حسابي ===== */
+.profile-field { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 12px; background: var(--surface-variant, rgba(0,0,0,.04)); border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
+.pf-icon { font-size: 16px; flex-shrink: 0; }
+.pf-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pf-label { font-size: 11px; color: var(--text-secondary); font-weight: 600; }
+.pf-value { font-size: 13.5px; font-weight: 700; color: var(--text-primary); text-decoration: none; word-break: break-all; direction: ltr; text-align: right; }
+a.pf-value:active { color: var(--primary); }
+/* ===== زرار صورة المحل في شريط الرئيسية ===== */
+.shop-avatar-btn { border-color: rgba(46,125,50,.55); background: rgba(46,125,50,.18); border-radius: 12px; }
+.shop-avatar-btn:hover { border-color: rgba(46,125,50,.85); }
 .profile-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
 .profile-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
 .profile-card .pc-icon { font-size: 16px; }

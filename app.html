@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=1.4.4">
+<link rel="stylesheet" href="styles.css?v=1.4.5">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -163,6 +163,9 @@
             <button class="icon-btn" onclick="toggleTheme()" title="الوضع الليلي" id="themeBtn">🌙</button>
             <button class="icon-btn" onclick="showScreen('reports')" title="التقارير">📊</button>
             <button class="icon-btn" onclick="showScreen('suppliers')" title="الموردون">👥</button>
+            <button class="user-avatar-btn shop-avatar-btn" onclick="showUserProfile()" title="بيانات المحل" id="shopAvatarBtn">
+              <span class="user-avatar-icon" id="shopAvatarIcon">🏪</span>
+            </button>
             <button class="user-avatar-btn" onclick="showUserProfile()" title="بيانات المستخدم" id="userAvatarBtn">
               <span class="user-avatar-icon" id="userAvatarIcon">👤</span>
             </button>
@@ -461,12 +464,12 @@
           <div class="settings-card">
             <div class="settings-section-title">👤 بيانات العميل</div>
             <div class="profile-row">
-              <div class="profile-icon" id="profileIcon">👤</div>
-              <img id="profileAvatar" class="profile-avatar" style="display:none">
+              <div class="profile-icon" id="cardProfileIcon">👤</div>
+              <img id="cardProfileAvatar" class="profile-avatar" style="display:none">
               <div class="profile-info">
-                <div class="profile-name" id="profileName">—</div>
-                <div class="profile-sub" id="profileEmail">—</div>
-                <div class="profile-sub" id="profilePhone">—</div>
+                <div class="profile-name" id="cardProfileName">—</div>
+                <div class="profile-sub" id="cardProfileEmail">—</div>
+                <div class="profile-sub" id="cardProfilePhone">—</div>
               </div>
               <button class="small-btn" onclick="editProfile()">تعديل</button>
             </div>
@@ -485,7 +488,7 @@
           <div class="settings-card">
             <div class="settings-section-title">ℹ️ معلومات التطبيق</div>
             <div class="settings-row"><span>الاسم</span><span>إدارة وتوجيه المحل</span></div>
-            <div class="settings-row"><span>الإصدار</span><span>1.4.6</span></div>
+            <div class="settings-row"><span>الإصدار</span><span>1.4.7</span></div>
             <div class="settings-row"><span>قاعدة البيانات</span><span>SQLite v1</span></div>
           </div>
         </div>
@@ -714,8 +717,8 @@
       </div>
       <div class="profile-info">
         <div class="profile-name" id="profileName"></div>
-        <div class="profile-email" id="profileEmail"></div>
-        <a class="profile-phone-chip" id="profilePhoneChip" href="tel:"><span>📱</span><span id="profilePhone"></span></a>
+        <div class="profile-field"><span class="pf-icon">📱</span><div class="pf-text"><span class="pf-label">رقم الهاتف المسجل</span><a class="pf-value" id="profilePhone" href="tel:">—</a></div></div>
+        <div class="profile-field"><span class="pf-icon">✉️</span><div class="pf-text"><span class="pf-label">البريد الإلكتروني</span><span class="pf-value" id="profileEmail">—</span></div></div>
       </div>
     </div>
 
@@ -756,6 +759,6 @@
   </div>
 </div>
 
-<script src="app.js?v=1.5.5"></script>
+<script src="app.js?v=1.5.6"></script>
 </body>
 </html>
