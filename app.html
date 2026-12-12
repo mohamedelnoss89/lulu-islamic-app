@@ -547,9 +547,11 @@
           <span id="itemImagePlaceholder" class="image-placeholder">🧴</span>
         </div>
         <div class="image-upload-btns">
-          <button type="button" class="upload-btn" onclick="document.getElementById('itemImageInput').click()">📷 رفع صورة</button>
+          <button type="button" class="upload-btn" onclick="document.getElementById('itemCameraInput').click()">📸 التقاط صورة</button>
+          <button type="button" class="upload-btn" onclick="document.getElementById('itemImageInput').click()">📁 من المعرض</button>
           <button type="button" class="upload-btn remove-btn" onclick="removeItemImage()" id="removeImageBtn" style="display:none">🗑️ حذف الصورة</button>
         </div>
+        <input type="file" id="itemCameraInput" accept="image/*" capture="environment" style="display:none" onchange="handleItemImageUpload(event)">
         <input type="file" id="itemImageInput" accept="image/*" style="display:none" onchange="handleItemImageUpload(event)">
       </div>
       <div style="font-size:10px;color:var(--text-hint);margin-top:4px">أو اختر أيقونة:</div>
@@ -722,6 +724,6 @@
   </div>
 </div>
 
-<script src="app.js?v=1.5.1"></script>
+<script src="app.js?v=1.5.2"></script>
 </body>
 </html>

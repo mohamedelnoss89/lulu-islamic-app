@@ -1126,6 +1126,11 @@ function deletePurchase(id) {
 }
 
 // ===== الموردون =====
+function callSupplier(phone, e) {
+  if (e) e.preventDefault();
+  // فتح تطبيق الهاتف للاتصال مباشرة
+  window.location.href = 'tel:' + phone;
+}
 function renderSuppliers() {
   const totalDebt = SUPPLIERS.reduce((s, x) => s + x.balance, 0);
   const debtEl = document.getElementById('debtSummary');
@@ -1134,7 +1139,7 @@ function renderSuppliers() {
   document.getElementById('suppliersList').innerHTML = SUPPLIERS.map(s => `
     <div class="supplier-card">
       <div class="supplier-header">
-        <div><div class="supplier-name">${s.name}</div><div class="supplier-phone">📞 ${s.phone ? `<a href="tel:${s.phone}" style="color:inherit;text-decoration:none">${s.phone}</a>` : 'بدون'}</div></div>
+        <div><div class="supplier-name">${s.name}</div><div class="supplier-phone">📞 ${s.phone ? `<a href="tel:${s.phone}" onclick="callSupplier('${s.phone}', event)" style="color:var(--primary);text-decoration:underline;cursor:pointer;font-weight:700">${s.phone}</a>` : 'بدون'}</div></div>
         <div class="status-badge ${s.balance > 0 ? 'badge-out' : 'badge-available'}"><span class="dot" style="background:${s.balance > 0 ? 'var(--out-stock)' : 'var(--in-stock)'}"></span>${s.balance > 0 ? 'مستحق' : 'خالص'}</div>
       </div>
       <div class="supplier-stats">
