@@ -221,6 +221,33 @@ function toggleHistDetail(idx) {
   const el = document.getElementById('histDetail_' + idx);
   if (el) el.classList.toggle('hidden');
 }
+// حذف سجل يوم كامل من السجل
+function deleteHistory(idx) {
+  const h = HISTORY[idx];
+  if (!h) return;
+  const d = h.date || 'سجل سابق';
+  if (!confirm('حذف سجل يوم ' + d + ' نهائياً؟\nإيراد: ' + fmtMoney(h.rev) + ' | مصروف: ' + fmtMoney(h.exp) + ' | صافي: ' + fmtMoney(h.net))) return;
+  HISTORY.splice(idx, 1);
+  saveData();
+  renderAccounts(); renderDashboard();
+  showToast('تم حذف سجل اليوم من السجل');
+}
+// حذف حركة واحدة (إيراد/مصروف) من جوه سجل يوم
+function deleteHistEntry(idx, kind, i) {
+  const h = HISTORY[idx];
+  if (!h) return;
+  const arr = kind === 'rev' ? h.revenues : h.expenses;
+  if (!arr || !arr[i]) return;
+  const e = arr[i];
+  if (!confirm('حذف "' + (e.desc || (kind === 'rev' ? 'إيراد' : 'مصروف')) + '" (' + fmtMoney(e.amount) + ') من سجل ' + (h.date || '') + '؟')) return;
+  arr.splice(i, 1);
+  h.rev = (h.revenues || []).reduce((s, r) => s + r.amount, 0);
+  h.exp = (h.expenses || []).reduce((s, x) => s + x.amount, 0);
+  h.net = h.rev - h.exp;
+  saveData();
+  renderAccounts(); renderDashboard();
+  showToast('تم حذف الحركة من السجل');
+}
 function loadData() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -1139,12 +1166,13 @@ function renderAccounts() {
         <div><div class="history-date">📅 ${d}${h.closedAt ? ` <small style="color:var(--text-secondary)">(اتقفل ${h.closedAt})</small>` : ''}</div><div class="history-sub">إيراد: ${fmtMoney(h.rev)} | مصروف: ${fmtMoney(h.exp)}</div></div>
         <div style="display:flex;align-items:center;gap:8px">
           <div class="history-net" style="color:${h.net>=0?'var(--primary)':'var(--expense)'}">${fmtMoney(h.net)}</div>
+          <button class="edit-icon-btn" onclick="event.stopPropagation(); deleteHistory(${idx})" title="حذف سجل اليوم" style="width:28px;height:28px;border-radius:6px;background:rgba(198,40,40,.12)">🗑️</button>
           ${hasDetails ? '<span class="hist-chevron">▾</span>' : ''}
         </div>
       </div>
       ${hasDetails ? `<div class="hist-details hidden" id="histDetail_${idx}">
-        ${(h.revenues && h.revenues.length) ? '<div class="hist-sec-title">💵 الإيرادات</div>' + h.revenues.map(r => `<div class="hist-row"><span>${r.desc || 'إيراد'} <small>🕐 ${r.time || ''}</small></span><b style="color:var(--revenue)">${fmtMoney(r.amount)}</b></div>`).join('') : ''}
-        ${(h.expenses && h.expenses.length) ? '<div class="hist-sec-title">📤 المصروفات</div>' + h.expenses.map(e => `<div class="hist-row"><span>${e.desc || catLabels[e.category] || 'مصروف'} <small>🕐 ${e.time || ''}</small></span><b style="color:var(--expense)">${fmtMoney(e.amount)}</b></div>`).join('') : ''}
+        ${(h.revenues && h.revenues.length) ? '<div class="hist-sec-title">💵 الإيرادات</div>' + h.revenues.map((r, ri) => `<div class="hist-row"><span>${r.desc || 'إيراد'} <small>🕐 ${r.time || ''}</small></span><span style="display:flex;align-items:center;gap:6px"><b style="color:var(--revenue)">${fmtMoney(r.amount)}</b><button class="edit-icon-btn" onclick="deleteHistEntry(${idx},'rev',${ri})" title="حذف الحركة" style="width:24px;height:24px;border-radius:6px;background:rgba(198,40,40,.12)">🗑️</button></span></div>`).join('') : ''}
+        ${(h.expenses && h.expenses.length) ? '<div class="hist-sec-title">📤 المصروفات</div>' + h.expenses.map((e, ei) => `<div class="hist-row"><span>${e.desc || catLabels[e.category] || 'مصروف'} <small>🕐 ${e.time || ''}</small></span><span style="display:flex;align-items:center;gap:6px"><b style="color:var(--expense)">${fmtMoney(e.amount)}</b><button class="edit-icon-btn" onclick="deleteHistEntry(${idx},'exp',${ei})" title="حذف الحركة" style="width:24px;height:24px;border-radius:6px;background:rgba(198,40,40,.12)">🗑️</button></span></div>`).join('') : ''}
       </div>` : ''}
     </div>`;
   }).join('');
