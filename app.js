@@ -84,24 +84,11 @@ const STORAGE_KEY = 'lulu_app_data';
 function saveData() {
   try {
     // الصور بتتخزن في IndexedDB — مش جوه localStorage عشان ما تملّيش المساحة (5 ميجا بس)
-    const itemsToSave = ITEMS.map(i => {
-      if (i.image) { const c = Object.assign({}, i); delete c.image; c.hasImage = true; return c; }
-      return i;
-    });
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      items: itemsToSave,
-      suppliers: SUPPLIERS,
-      purchases: PURCHASES,
-      movements: MOVEMENTS,
-      revenues: REVENUES,
-      expenses: EXPENSES,
-      sales: SALES,
-      cashReserve: cashReserve,
-      reserveLog: reserveLog,
-      reserveSettings: reserveSettings,
-      history: HISTORY,
-      counters: { nextMovementId, nextSaleId, nextSupplierId, nextPurchaseId },
-    }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(buildDataPayload()));
+    // وقت آخر حفظ محلي — بيتقارن بوقت آخر تعديل سحابي عند فتح التطبيق على أي جهاز
+    localStorage.setItem('lulu_saved_at', new Date().toISOString());
+    // رفع تلقائي للسحابة (لو فيه حساب متزامن) — عشان نفس البيانات تظهر على أي جهاز
+    scheduleCloudSync();
   } catch (e) {
     console.error('خطأ في حفظ البيانات:', e);
     if (!window.__quotaWarned && e && (e.name === 'QuotaExceededError' || e.code === 22)) {
@@ -155,6 +142,8 @@ async function restoreItemImages() {
         try { await idbPut('item_' + it.id, it.image); } catch (e) {}
         it.hasImage = true;
         migrated = true;
+        // صورة قديمة من localStorage → ارفعها للسحابة كمان
+        cloudQueueImage('item_' + it.id, it.image);
       } else if (!it.image && it.hasImage) {
         const d = await idbGet('item_' + it.id);
         if (d) it.image = d;
@@ -956,6 +945,8 @@ function deleteItemFromModal() {
   ITEMS = ITEMS.filter(i => i.id !== editingItemId);
   // حذف صورته من مخزن الصور
   idbDelete('item_' + editingItemId);
+  // حذف صورتها من السحابة كمان
+  cloudQueueImageDelete('item_' + editingItemId);
   // حذف حركاته
   MOVEMENTS = MOVEMENTS.filter(m => m.itemId !== editingItemId);
   // حذف من المبيعات
@@ -1000,7 +991,7 @@ async function saveItemFromModal() {
     const newId = Math.max(0, ...ITEMS.map(i => i.id)) + 1;
     ITEMS.push({ id: newId, name, emoji: selectedEmoji, image: itemImageData, hasImage: !!itemImageData, category, unit, balance, minThreshold, targetQty, status, withdrawalCount: 0, lastMovementDays: balance > 0 ? 0 : 9999, costPrice, notes });
     if (itemImageData) {
-      try { await idbPut('item_' + newId, itemImageData); } catch (e) { showToast('تحذير: الصورة ما اتحفظتش نهائي'); }
+      try { await idbPut('item_' + newId, itemImageData); cloudQueueImage('item_' + newId, itemImageData); } catch (e) { showToast('تحذير: الصورة ما اتحفظتش نهائي'); }
     }
     if (balance > 0) recordMovement(newId, 'stocktaking', balance, 'manual', 'رصيد افتتاحي');
     showToast('تمت إضافة الصنف: ' + name);
@@ -1013,10 +1004,11 @@ async function saveItemFromModal() {
       item.costPrice = costPrice; item.status = status; item.notes = notes;
       item.image = itemImageData;
       if (itemImageData) {
-        try { await idbPut('item_' + item.id, itemImageData); item.hasImage = true; } catch (e) { showToast('تحذير: الصورة ما اتحفظتش نهائي'); }
+        try { await idbPut('item_' + item.id, itemImageData); item.hasImage = true; cloudQueueImage('item_' + item.id, itemImageData); } catch (e) { showToast('تحذير: الصورة ما اتحفظتش نهائي'); }
       } else if (item.hasImage) {
         item.hasImage = false;
         idbDelete('item_' + item.id);
+        cloudQueueImageDelete('item_' + item.id);
       }
       if (item.balance !== balance) {
         recordMovement(item.id, 'stocktaking', balance, 'adjustment', 'تعديل من شاشة الصنف');
@@ -2119,12 +2111,15 @@ function loadUserSession() {
   const s = localStorage.getItem('storeProfile');
   if (u) currentUser = JSON.parse(u);
   if (s) storeProfile = JSON.parse(s);
+  loadCloudAuth(); // جلسة المزامنة السحابية
 }
 
 function saveUserSession() {
   if (currentUser) localStorage.setItem('currentUser', JSON.stringify(currentUser));
   else localStorage.removeItem('currentUser');
   if (storeProfile) localStorage.setItem('storeProfile', JSON.stringify(storeProfile));
+  // تعديلات الملف (اسم المحل/العملة...) تتزامن كمان
+  scheduleCloudSync();
 }
 
 function isMobile() {
@@ -2172,6 +2167,8 @@ function initApp() {
     showAuthScreen();
     return;
   }
+  // جلسة سابقة + حساب متزامن: هات أحدث نسخة من السحابة (تعديلات الأجهزة التانية بتنزل عند الفتح)
+  if (typeof cloudAuth !== 'undefined' && cloudAuth) cloudBootAfterStart();
   // إذا سجل دخول ولم يُعد المحل → شاشة إعداد المحل
   if (!storeProfile) {
     showSetupScreen();
@@ -2315,6 +2312,8 @@ async function doLogin() {
       updateUserAvatar(); updateShopAvatar();
       showToast('مرحباً ' + r.user.name);
       initApp();
+      // جلب بيانات المحل من السحابة — نفس البيانات على أي جهاز
+      cloudAfterLogin(email, r.token);
       return;
     }
     if (r && r.error === 'bad-credentials') {
@@ -2359,10 +2358,11 @@ async function doRegister() {
 
   const h = await hashPw(password);
   let cloudOK = false;
+  let lastRegToken = null;
 
   if (h) {
     const r = await apiUsers('register', { name, email, pwHash: h, phone, createdAt: new Date().toISOString() });
-    if (r && r.ok) cloudOK = true;
+    if (r && r.ok) { cloudOK = true; lastRegToken = r.token || null; }
     else if (r && r.error === 'email-exists') { showToast('البريد الإلكتروني مسجل بالفعل - سجل دخول'); return; }
   }
 
@@ -2377,7 +2377,316 @@ async function doRegister() {
   saveUserSession();
   showToast(cloudOK ? 'تم إنشاء الحساب — يشتغل من أي موبايل بنفس الإيميل وكلمة السر' : 'تم إنشاء الحساب: ' + name);
   initApp();
+  // رفع بيانات الجهاز للسحابة — أول مزامنة للحساب
+  if (cloudOK && lastRegToken) cloudAfterLogin(email, lastRegToken);
 }
+
+// ===== مزامنة بيانات المحل السحابية =====
+// نفس البيانات (أصناف/مخزون/خزنة/مشتريات/حسابات/سجل/صور المنتجات) تتخزن في السحابة
+// عشان أي جهاز يسجل دخول بنفس الحساب يلاقي نفس البيانات بالظبط
+// آخر جهاز يعدّل هو المحفوظ، والمزامنة بتحصل تلقائي بعد كل تعديل بثانيتين
+const CLOUD_AUTH_KEY = 'lulu_cloud_auth';
+let cloudAuth = null; // { email, token }
+let cloudSyncTimer = null;
+let cloudImgTimer = null;
+let cloudDirty = false;
+let cloudImgQueue = {}; // key -> dataUrl (أو null للحذف)
+let cloudImgSha = {}; // key -> sha المتزامن (عشان ما ننزلش الصور اللي موجودة أصلًا)
+let cloudSyncBusy = false;
+let cloudImgBusy = false;
+let lastSyncAt = null; // آخر مرة نجح فيها رفع/تنزيل
+
+function loadCloudAuth() {
+  try { cloudAuth = JSON.parse(localStorage.getItem(CLOUD_AUTH_KEY)) || null; } catch (e) { cloudAuth = null; }
+  try { cloudImgSha = JSON.parse(localStorage.getItem('lulu_img_sha')) || {}; } catch (e) { cloudImgSha = {}; }
+}
+function saveCloudAuth() {
+  if (cloudAuth) localStorage.setItem(CLOUD_AUTH_KEY, JSON.stringify(cloudAuth));
+  else localStorage.removeItem(CLOUD_AUTH_KEY);
+}
+function saveCloudImgSha() { try { localStorage.setItem('lulu_img_sha', JSON.stringify(cloudImgSha)); } catch (e) {} }
+
+// استدعاء سيرفر البيانات — بيرجع null لو الشبكة فاصلة
+async function apiData(action, payload) {
+  try {
+    const res = await fetch('/api/data', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({ action }, payload || {}))
+    });
+    if (!res.ok) return { ok: false, error: 'http-' + res.status };
+    return await res.json();
+  } catch (e) { return null; }
+}
+
+// نفس البيانات اللي بتتحفظ محليًا هي اللي بترفع للسحابة (بدون صور المنتجات — الصور ليها مكان لوحدها)
+function buildDataPayload() {
+  const itemsToSave = ITEMS.map(i => {
+    if (i.image) { const c = Object.assign({}, i); delete c.image; c.hasImage = true; return c; }
+    return i;
+  });
+  return {
+    profile: storeProfile ? { name: storeProfile.name, businessType: storeProfile.businessType, currency: storeProfile.currency, phone: storeProfile.phone || '', createdAt: storeProfile.createdAt } : null,
+    items: itemsToSave,
+    suppliers: SUPPLIERS,
+    purchases: PURCHASES,
+    movements: MOVEMENTS,
+    revenues: REVENUES,
+    expenses: EXPENSES,
+    sales: SALES,
+    cashReserve: cashReserve,
+    reserveLog: reserveLog,
+    reserveSettings: reserveSettings,
+    history: HISTORY,
+    counters: { nextMovementId, nextSaleId, nextSupplierId, nextPurchaseId },
+  };
+}
+
+// الجدولة: أي تعديل محلي → رفع تلقائي للسحابة بعد ثانيتين
+function scheduleCloudSync() {
+  if (!cloudAuth) return;
+  cloudDirty = true;
+  clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = setTimeout(cloudPushNow, 2000);
+}
+
+// الرفع الفعلي للسحابة
+async function cloudPushNow(silent) {
+  if (!cloudAuth || !cloudDirty) return;
+  if (cloudSyncBusy) { scheduleCloudSync(); return; }
+  cloudSyncBusy = true;
+  try {
+    const r = await apiData('push', {
+      email: cloudAuth.email,
+      token: cloudAuth.token,
+      data: JSON.stringify(buildDataPayload()),
+      updated: new Date().toISOString()
+    });
+    if (r && r.ok) {
+      cloudDirty = false;
+      lastSyncAt = new Date();
+      updateCloudSyncUI();
+    } else if (!silent && r && r.error === 'too-large') {
+      showToast('⚠ البيانات كبيرة على السحابة — آخر تعديل مش اتحفظ سحابيًا');
+    }
+    // فشل شبكة → فضّل dirty ونجرب تاني عند أول تعديل جديد أو لما النت يرجع
+  } finally { cloudSyncBusy = false; }
+}
+
+// ===== مزامنة صور المنتجات =====
+function cloudQueueImage(key, dataUrl) {
+  if (!cloudAuth || !key) return;
+  cloudImgQueue[key] = dataUrl;
+  clearTimeout(cloudImgTimer);
+  cloudImgTimer = setTimeout(cloudFlushImages, 3000);
+}
+function cloudQueueImageDelete(key) { cloudQueueImage(key, null); }
+
+async function cloudFlushImages() {
+  if (!cloudAuth) return;
+  if (cloudImgBusy) { clearTimeout(cloudImgTimer); cloudImgTimer = setTimeout(cloudFlushImages, 3000); return; }
+  const keys = Object.keys(cloudImgQueue);
+  if (keys.length === 0) return;
+  cloudImgBusy = true;
+  try {
+    for (const key of keys) {
+      const dataUrl = cloudImgQueue[key];
+      delete cloudImgQueue[key];
+      try {
+        if (dataUrl === null) {
+          const r = await apiData('img-del', { email: cloudAuth.email, token: cloudAuth.token, key });
+          if (r && r.ok) delete cloudImgSha[key];
+        } else {
+          const r = await apiData('img-put', { email: cloudAuth.email, token: cloudAuth.token, key, dataUrl });
+          if (r && r.ok) cloudImgSha[key] = 'local';
+        }
+        saveCloudImgSha();
+      } catch (e) {}
+    }
+  } finally { cloudImgBusy = false; }
+}
+
+// تنزيل الصور اللي مش موجودة على الجهاز (أو اللي اتغيرت) من السحابة
+async function cloudSyncImagesDown() {
+  if (!cloudAuth) return;
+  const lst = await apiData('img-list', { email: cloudAuth.email, token: cloudAuth.token });
+  if (!lst || !lst.ok || !Array.isArray(lst.images)) return;
+  let changed = false;
+  for (const f of lst.images) {
+    if (cloudImgSha[f.key] === f.sha || cloudImgSha[f.key] === 'local') continue;
+    const g = await apiData('img-get', { email: cloudAuth.email, token: cloudAuth.token, key: f.key });
+    if (g && g.ok && g.dataUrl) {
+      if (f.key === 'store_profile') {
+        // صورة المحل
+        if (!storeProfile) storeProfile = {};
+        storeProfile.image = g.dataUrl;
+        saveUserSession();
+        updateShopAvatar();
+      } else {
+        await idbPut(f.key, g.dataUrl);
+        const it = ITEMS.find(i => 'item_' + i.id === f.key);
+        if (it && !it.hasImage) { it.hasImage = true; }
+      }
+      cloudImgSha[f.key] = f.sha;
+      changed = true;
+    }
+  }
+  if (changed) {
+    saveCloudImgSha();
+    if (typeof renderInventory === 'function') { try { renderInventory(); renderDashboard(); } catch (e) {} }
+  }
+}
+
+// رفع كل صور الجهاز للسحابة (لأول مرة الحساب يشتغل على السحابة)
+async function cloudUploadAllLocalImages() {
+  if (!cloudAuth) return;
+  for (const it of ITEMS) {
+    if (!it.hasImage) continue;
+    try {
+      const d = await idbGet('item_' + it.id);
+      if (d) cloudQueueImage('item_' + it.id, d);
+    } catch (e) {}
+  }
+  if (storeProfile && storeProfile.image) cloudQueueImage('store_profile', storeProfile.image);
+}
+
+// هل بيانات الجهاز فيها حاجة؟ (عشان نعرف نستبدلها أو نرفعها)
+function localDataHasContent() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const d = JSON.parse(raw);
+    return (d.items && d.items.length > 0) || (d.suppliers && d.suppliers.length > 0) ||
+      (d.purchases && d.purchases.length > 0) || (d.movements && d.movements.length > 0) ||
+      (d.revenues && d.revenues.length > 0) || (d.expenses && d.expenses.length > 0) ||
+      (d.sales && d.sales.length > 0) || (d.history && d.history.length > 0) ||
+      (d.reserveLog && d.reserveLog.length > 0) || (typeof d.cashReserve === 'number' && d.cashReserve !== 0);
+  } catch (e) { return false; }
+}
+
+// استبدال بيانات الجهاز ببيانات السحابة ثم ريفرش
+function applyCloudPayload(cloudJson) {
+  try {
+    const payload = JSON.parse(cloudJson);
+    localStorage.setItem(STORAGE_KEY, cloudJson);
+    if (payload.profile && typeof payload.profile === 'object') {
+      const cur = storeProfile || {};
+      storeProfile = Object.assign({}, cur, payload.profile);
+      // صورة المحل بتتزامن لوحدها (مش جوه الملف) — نحافظ على الصورة المحلية لو موجودة
+      saveUserSession();
+    }
+    cloudImgSha = {};
+    cloudDirty = false;
+    clearTimeout(cloudSyncTimer);
+    saveCloudImgSha();
+    location.reload();
+    return true;
+  } catch (e) { return false; }
+}
+
+// بعد تسجيل الدخول/التسجيل بنجاح: جلب بيانات الحساب من السحابة أو رفع بيانات الجهاز
+async function cloudAfterLogin(email, token) {
+  if (!email || !token) return;
+  cloudAuth = { email, token };
+  saveCloudAuth();
+  // إلغاء أي رفع معلق من لحظة الدخول عشان القرار يتاخد بعد ما نشوف السحابة
+  cloudDirty = false;
+  clearTimeout(cloudSyncTimer);
+  try {
+    const r = await apiData('pull', { email, token });
+    if (r && r.ok && !r.empty && r.data) {
+      // في بيانات على السحابة للحساب ده
+      if (localDataHasContent()) {
+        const useCloud = confirm(
+          '☁️ لقينا بيانات محفوظة في السحابة للحساب ده (آخر تحديث: ' + (r.updated ? new Date(r.updated).toLocaleString('ar-EG') : 'سابق') + ')\n\n' +
+          'موافق = استبدل بيانات الجهاز ده ببيانات السحابة\n' +
+          'إلغاء = خلي بيانات الجهاز زي ما هي وارفعها على السحابة'
+        );
+        if (useCloud) {
+          const ok = applyCloudPayload(r.data);
+          if (!ok) showToast('تعذر تطبيق بيانات السحابة');
+          return;
+        }
+        // خلي بيانات الجهاز → ارفعها
+        await cloudPushNow(true);
+      } else {
+        // الجهاز فاضي → طبّق بيانات السحابة على طول
+        const ok = applyCloudPayload(r.data);
+        if (!ok) showToast('تعذر تطبيق بيانات السحابة');
+        return;
+      }
+    } else {
+      // مفيش بيانات سحابية → ارفع بيانات الجهاز (أول مرة)
+      if (localDataHasContent()) {
+        cloudDirty = true;
+        await cloudPushNow(true);
+        await cloudUploadAllLocalImages();
+        await cloudFlushImages();
+        showToast('☁️ بيانات المحل اترفعت للسحابة — هتلاقيها على أي جهاز بنفس الحساب');
+      }
+    }
+    // نزّل أي صور ناقصة (لو فيه بيانات سحابية اتحملت قبل كده)
+    await cloudSyncImagesDown();
+    updateCloudSyncUI();
+  } catch (e) {
+    console.error('cloudAfterLogin:', e);
+  }
+}
+
+// بداية التشغيل بعد الدخول (جلسة محفوظة): هات أحدث نسخة من السحابة + الصور الجديدة
+// المقارنة بالتوقيت: آخر جهاز عدّل هو المحفوظ — يعني تعديلات أي جهاز تظهر على الباقي عند الفتح
+async function cloudBootAfterStart() {
+  if (!cloudAuth || !currentUser) return;
+  try {
+    if (cloudDirty) {
+      // فيه تعديلات محلية مش مرفوعة (مثلاً الجهاز كان offline) → ارفعها الأول
+      await cloudPushNow(true);
+    } else {
+      const r = await apiData('pull', { email: cloudAuth.email, token: cloudAuth.token });
+      if (r && r.ok && !r.empty && r.data) {
+        const localSavedAt = localStorage.getItem('lulu_saved_at') || '';
+        const cloudAt = r.updated || '';
+        const cloudNewer = !localSavedAt || !cloudAt || cloudAt > localSavedAt;
+        const localRaw = localStorage.getItem(STORAGE_KEY);
+        if (cloudNewer && localRaw !== r.data) {
+          // تعديلات من جهاز تاني لسه ما وصلتش للجهاز ده → طبّقها
+          const ok = applyCloudPayload(r.data);
+          if (!ok) showToast('تعذر تحديث البيانات من السحابة');
+          return;
+        }
+      } else if (r && r.ok && r.empty && localDataHasContent()) {
+        // الحساب لسه ما ارفعش بيانات من الجهاز ده (أول مزامنة بعد تحديث النسخة)
+        cloudDirty = true;
+        await cloudPushNow(true);
+        await cloudUploadAllLocalImages();
+        await cloudFlushImages();
+      }
+    }
+    await cloudSyncImagesDown();
+    updateCloudSyncUI();
+  } catch (e) { console.error('cloudBootAfterStart:', e); }
+}
+
+// مؤشر المزامنة في صفحة حسابي
+function updateCloudSyncUI() {
+  const el = document.getElementById('cloudSyncStatus');
+  if (!el) return;
+  if (!cloudAuth) { el.textContent = '☁️ المزامنة السحابية: مش متاحة للحساب ده'; return; }
+  if (lastSyncAt) {
+    try {
+      el.textContent = '☁️ المزامنة السحابية: شغالة — آخر مزامنة ' + lastSyncAt.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) + ' — نفس البيانات على أي جهاز';
+    } catch (e) { el.textContent = '☁️ المزامنة السحابية: شغالة — نفس البيانات على أي جهاز'; }
+  } else {
+    el.textContent = '☁️ المزامنة السحابية: شغالة — نفس البيانات على أي جهاز بنفس الحساب';
+  }
+}
+
+// لما الجهاز يرجع أونلاين → ارفع أي تعديلات معلقة
+window.addEventListener('online', () => { if (cloudDirty) cloudPushNow(true); });
+// لما الصفحة تتخفي → ارفع فورًا (أفضل مجهود)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && cloudDirty) cloudPushNow(true);
+});
 
 // ===== الدخول بحساب جوجل (Gmail) =====
 const GOOGLE_CLIENT_ID = '293478835401-st2pbm3p3o7cags595b6u6mug9oj7r9j.apps.googleusercontent.com';
@@ -2411,6 +2720,8 @@ async function handleGoogleCredential(response) {
     updateUserAvatar(); updateShopAvatar();
     showToast('مرحباً ' + user.name);
     initApp();
+    // جلب بيانات المحل من السحابة — نفس البيانات على أي جهاز
+    if (r && r.token) cloudAfterLogin(email, r.token);
   } catch (e) {
     showToast('فشل تسجيل الدخول بجوجل');
   }
@@ -2526,6 +2837,8 @@ function saveStoreSettings() {
 function logout() {
   if (!confirm('هل تريد تسجيل الخروج؟ سيتم حفظ بيانات محلك.')) return;
   closeUserProfile();
+  // لو فيه تعديلات مش مرفوعة → ارفعها قبل الخروج
+  if (typeof cloudDirty !== 'undefined' && cloudDirty) cloudPushNow(true);
   currentUser = null;
   saveUserSession();
   showToast('تم تسجيل الخروج');
@@ -2617,6 +2930,7 @@ function showUserProfile() {
       logoBox.textContent = '🏪';
     }
   }
+  updateCloudSyncUI(); // حالة المزامنة السحابية
   toggleProfileEdit(false);
   document.getElementById('userProfileModal').classList.remove('hidden');
 }
@@ -2668,6 +2982,7 @@ function handleStoreLogoUpload(event) {
     if (dataUrl.length > 2.8 * 1024 * 1024) { showToast('الصورة كبيرة جداً — جرّب صورة أصغر'); return; }
     storeProfile.image = dataUrl;
     saveUserSession();
+    cloudQueueImage('store_profile', dataUrl); // صورة المحل تتزامن كمان
     showUserProfile();   // تحديث الشعار فوراً
     fillProfile();
     updateShopAvatar();  // تحديث أيقونة المحل في الشاشة الرئيسية

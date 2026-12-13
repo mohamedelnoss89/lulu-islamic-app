@@ -2,9 +2,16 @@
 // بيخزن الحسابات في ريبو GitHub خاص (mohamedelnoss89/lulu-users-db)
 // عشان نفس الحساب يقدر يسجل دخول من أي موبايل
 // كلمة السر بتتوصل هنا متشفرة (SHA-256) من التطبيق — ومش بتتخزن أبداً كنص واضح
+const crypto = require('crypto');
 const REPO = (process.env.USERS_DB_REPO || 'mohamedelnoss89/lulu-users-db');
 const GH_TOKEN = process.env.GITHUB_TOKEN;
 const FILE = 'users.json';
+
+// token المزامنة — بيتصدر عند الدخول/التسجيل وبيُستخدم في /api/data
+// بيتولد بـ HMAC-SHA256 (مفتاحه توكن جيت هاب السري على السيرفر) — متوقف على الإيميل، ولا يصح لغير صاحب الحساب
+function issueToken(email) {
+  return crypto.createHmac('sha256', String(GH_TOKEN)).update('data::' + String(email).toLowerCase()).digest('hex');
+}
 
 async function ghHeaders(extra) {
   const h = Object.assign({
@@ -71,7 +78,7 @@ module.exports = async (req, res) => {
         createdAt: body.createdAt || new Date().toISOString()
       });
       await writeUsers(users, sha);
-      return res.status(200).json({ ok: true });
+      return res.status(200).json({ ok: true, token: issueToken(email) });
     }
 
     if (action === 'login') {
@@ -81,7 +88,7 @@ module.exports = async (req, res) => {
       if (!u || !u.pwHash || u.pwHash !== body.pwHash) {
         return res.status(401).json({ ok: false, error: 'bad-credentials' });
       }
-      return res.status(200).json({ ok: true, user: { name: u.name, email: u.email, phone: u.phone || '', image: u.image || '' } });
+      return res.status(200).json({ ok: true, token: issueToken(email), user: { name: u.name, email: u.email, phone: u.phone || '', image: u.image || '' } });
     }
 
     if (action === 'login-google') {
@@ -99,7 +106,7 @@ module.exports = async (req, res) => {
         changed = true;
       }
       if (changed) await writeUsers(users, sha);
-      return res.status(200).json({ ok: true, user: { name: u.name, email: u.email, phone: u.phone || '', image: u.image || '' } });
+      return res.status(200).json({ ok: true, token: issueToken(email), user: { name: u.name, email: u.email, phone: u.phone || '', image: u.image || '' } });
     }
 
     return res.status(400).json({ ok: false, error: 'unknown-action' });
