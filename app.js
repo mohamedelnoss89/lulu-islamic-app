@@ -8,6 +8,30 @@ const CATEGORIES = [
   { key: 'glass', label: 'منظفات زجاج', icon: '🪟' },
   { key: 'air', label: 'معطرات جو', icon: '🌸' },
   { key: 'tools', label: 'أدوات', icon: '🧹' },
+  // تصنيفات إضافية (طلب صاحب المحل)
+  { key: 'tissues', label: 'مناديل', icon: '🧻' },
+  { key: 'towels', label: 'فوط', icon: '🧺' },
+  { key: 'pads', label: 'فوط صحية', icon: '🩹' },
+  { key: 'facecare', label: 'صابون وش', icon: '🧼' },
+  { key: 'raw', label: 'خامات', icon: '⚗️' },
+  { key: 'insecticide', label: 'مبيد حشري', icon: '🐜' },
+  { key: 'diapers', label: 'حفاضات', icon: '🧷' },
+  { key: 'scourers', label: 'سلك مواعين', icon: '🌀' },
+  { key: 'creams', label: 'كريمات', icon: '🧴' },
+  { key: 'oils', label: 'زيوت', icon: '🛢️' },
+  { key: 'gel', label: 'جيل', icon: '💧' },
+  { key: 'sweet', label: 'سويت', icon: '🍬' },
+  { key: 'toothpaste', label: 'معجون أسنان', icon: '🦷' },
+  { key: 'shave-cream', label: 'كريم حلاقة', icon: '💈' },
+  { key: 'razors', label: 'مكن حلاقة', icon: '🪒' },
+  { key: 'combs', label: 'أمشاط', icon: '💇' },
+  { key: 'adhesive', label: 'لاصق', icon: '📎' },
+  { key: 'shoe-polish', label: 'ورنيش أحذية', icon: '👞' },
+  { key: 'cream-bath', label: 'حمام كريم', icon: '🛁' },
+  { key: 'sponges', label: 'سبونشا', icon: '🧽' },
+  { key: 'bakhoor', label: 'بخور', icon: '🪔' },
+  { key: 'garbage-bags', label: 'شنط زبالة', icon: '🗑️' },
+  { key: 'bags', label: 'أكياس', icon: '🛍️' },
   { key: 'other', label: 'أخرى', icon: '📦' },
 ];
 
@@ -1196,10 +1220,13 @@ function withdrawFromReserve() {
   if (isNaN(n) || n <= 0) { showToast('مبلغ غير صحيح'); return; }
   if (n > cashReserve) { showToast('المبلغ أكبر من المتاح'); return; }
   cashReserve -= n;
-  reserveLog.unshift({ id: Date.now(), type: 'withdraw', amount: n, balance: cashReserve, date: nowDateStr(), time: nowTimeStr() });
+  // السحب من الاحتياطي بيتحول للدرج الأساسي (يتسجل كإيراد في حسابات النهاردة)
+  const logId = Date.now();
+  reserveLog.unshift({ id: logId, type: 'withdraw', amount: n, balance: cashReserve, date: nowDateStr(), time: nowTimeStr(), transfer: true });
+  REVENUES.push({ id: logId + 1, amount: n, desc: 'تحويل من الدرج الاحتياطي', date: nowDateStr(), time: nowTimeStr(), reserveRef: logId });
   saveData();
   renderReserve(); renderAccounts(); renderDashboard();
-  showToast('تم السحب من الدرج الاحتياطي: ' + fmtMoney(n));
+  showToast('تم تحويل ' + fmtMoney(n) + ' من الاحتياطي للدرج الأساسي');
 }
 
 // عرض شاشة الدرج الاحتياطي
@@ -1228,9 +1255,9 @@ function renderReserve() {
       ? '<div class="alert-card" style="background:var(--surface)">لا توجد عمليات بعد</div>'
       : reserveLog.map(l => {
           const isInflow = l.type === 'add';
-          const color = isInflow ? 'var(--in-stock)' : 'var(--out-stock)';
-          const icon = isInflow ? '➕' : '➖';
-          const label = isInflow ? 'إضافة' : 'سحب';
+          const color = l.transfer ? 'var(--primary)' : (isInflow ? 'var(--in-stock)' : 'var(--out-stock)');
+          const icon = l.transfer ? '🔄' : (isInflow ? '➕' : '➖');
+          const label = l.transfer ? 'تحويل للدرج الأساسي' : (isInflow ? 'إضافة' : 'سحب');
           const autoTag = l.auto ? ' (تلقائي)' : '';
           return `<div class="txn-item" style="border-color:${color}33"><div class="txn-info"><div class="txn-desc">${icon} ${label}${autoTag}</div><div class="txn-sub">${l.date} ${l.time} | الرصيد: ${fmtMoney(l.balance)}</div></div><div style="display:flex;align-items:center;gap:8px"><span class="txn-amount" style="color:${color}">${isInflow ? '+' : '-'}${fmtMoney(l.amount)}</span><button class="edit-icon-btn" onclick="deleteReserveLog(${l.id})" title="حذف" style="width:28px;height:28px;border-radius:6px">🗑️</button></div></div>`;
         }).join('');
@@ -1251,6 +1278,10 @@ function deleteReserveLog(id) {
     cashReserve -= entry.amount;
   } else {
     cashReserve += entry.amount;
+    // لو العملية كانت تحويل للدرج الأساسي نشيل الإيراد المرتبط بيها كمان
+    if (entry.transfer) {
+      REVENUES = REVENUES.filter(r => r.reserveRef !== entry.id);
+    }
   }
   if (cashReserve < 0) cashReserve = 0;
   reserveLog = reserveLog.filter(e => e.id !== id);
