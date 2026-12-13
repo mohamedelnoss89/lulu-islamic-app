@@ -2250,11 +2250,46 @@ function handleAuthImageUpload(event) {
   });
 }
 
-// ===== حسابات المستخدمين المسجلين =====
+// ===== حسابات المستخدمين (متزامنة على كل الأجهزة) =====
+// التسجيل والدخول بيتعملوا عبر السيرفر (/api/users) — عشان نفس الحساب يشتغل من أي موبايل
+// ولو السيرفر مش متاح (نت فاصل) بنرجع للحسابات المحفوظة على الجهاز نفسه
 function getRegisteredUsers() {
   try { return JSON.parse(localStorage.getItem('lulu_users')) || []; } catch (e) { return []; }
 }
 function saveRegisteredUsers(users) { localStorage.setItem('lulu_users', JSON.stringify(users)); }
+
+// استدعاء سيرفر الحسابات — بيرجع null لو السيرفر مش متاح
+async function apiUsers(action, payload) {
+  try {
+    const res = await fetch('/api/users', {
+      method: action === 'list' ? 'GET' : 'POST',
+      headers: action === 'list' ? {} : { 'Content-Type': 'application/json' },
+      body: action === 'list' ? undefined : JSON.stringify(Object.assign({ action }, payload || {}))
+    });
+    if (!res.ok) return { ok: false, error: 'http-' + res.status };
+    return await res.json();
+  } catch (e) { return null; } // فشل شبكة → fallback محلي
+}
+
+// تشفير كلمة السر (SHA-256) قبل إرسالها — كلمة السر نفسها عمرها ما بتتخزن أو تتبعت نص واضح
+async function hashPw(pw) {
+  try {
+    if (window.crypto && crypto.subtle && window.TextEncoder) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('lulu::v1::' + pw));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+  } catch (e) {}
+  return null;
+}
+
+function upsertLocalUser(rec) {
+  const users = getRegisteredUsers().filter(u => (u.email || '').toLowerCase() !== (rec.email || '').toLowerCase());
+  // الصور الكبيرة (dataURL) مش بتتخزن في الكاش المحلي عشان المساحة — الصورة بتفضل على الجهاز اللي اتعملت فيه
+  const clean = Object.assign({}, rec);
+  if (clean.image && clean.image.startsWith('data:') && clean.image.length > 40000) delete clean.image;
+  users.push(clean);
+  saveRegisteredUsers(users);
+}
 
 function switchAuthTab(mode) {
   document.getElementById('authLoginForm').classList.toggle('hidden', mode !== 'login');
@@ -2263,24 +2298,56 @@ function switchAuthTab(mode) {
   document.getElementById('tab-register').classList.toggle('active', mode === 'register');
 }
 
-function doLogin() {
+async function doLogin() {
   const email = document.getElementById('loginEmail').value.trim().toLowerCase();
   const password = document.getElementById('loginPassword').value;
   if (!email) { showToast('أدخل البريد الإلكتروني'); return; }
   if (!password) { showToast('أدخل كلمة السر'); return; }
+  const h = await hashPw(password);
+
+  // 1) الدخول من السحابة (بيخلي الحساب يشتغل من أي موبايل)
+  if (h) {
+    const r = await apiUsers('login', { email, pwHash: h });
+    if (r && r.ok && r.user) {
+      currentUser = { name: r.user.name, email: r.user.email, phone: r.user.phone || '', image: r.user.image || '', loginTime: new Date().toISOString() };
+      upsertLocalUser({ name: r.user.name, email: r.user.email, pwHash: h, phone: r.user.phone || '', image: r.user.image || '' });
+      saveUserSession();
+      updateUserAvatar(); updateShopAvatar();
+      showToast('مرحباً ' + r.user.name);
+      initApp();
+      return;
+    }
+    if (r && r.error === 'bad-credentials') {
+      // ممكن يكون حساب قديم اتسجل على الجهاز ده قبل التحديث — نجرب المحلي تحت
+    }
+  }
+
+  // 2) الدخول المحلي (حسابات قديمة أو بدون نت)
   const users = getRegisteredUsers();
   const user = users.find(u => (u.email || '').toLowerCase() === email);
-  if (!user || user.password !== password) { showToast('البريد الإلكتروني أو كلمة السر غير صحيحة'); return; }
+  const okLocal = user && ((user.password !== undefined && user.password === password) || (h && user.pwHash === h));
+  if (!okLocal) { showToast('البريد الإلكتروني أو كلمة السر غير صحيحة'); return; }
+
+  // ترقية الحساب القديم (كلمة سر ظاهرة) للسحابة بشكل مشفر — عشان يشتغل من أي موبايل كمان
+  try {
+    if (h && user.password !== undefined) {
+      const reg = await apiUsers('register', { name: user.name, email, pwHash: h, phone: user.phone || '', createdAt: user.createdAt });
+      if (reg && reg.ok) {
+        upsertLocalUser({ name: user.name, email, pwHash: h, phone: user.phone || '', image: user.image || '' });
+        showToast('الحساب اتحدث — هيشتغل من أي موبايل من دلوقتي');
+      }
+    }
+  } catch (e) {}
+
   currentUser = { name: user.name, email: user.email, phone: user.phone || '', image: user.image || '', loginTime: new Date().toISOString() };
   saveUserSession();
-  updateUserAvatar();
-  updateShopAvatar();
+  updateUserAvatar(); updateShopAvatar();
   showToast('مرحباً ' + user.name);
   initApp();
 }
 
-// تسجيل حساب جديد بالبيانات (الاسم والإيميل وكلمة السر ورقم الهاتف)
-function doRegister() {
+// تسجيل حساب جديد — بيتسجل في السحابة فبيشتغل من أي موبايل
+async function doRegister() {
   const name = document.getElementById('regName').value.trim();
   const email = document.getElementById('regEmail').value.trim().toLowerCase();
   const password = document.getElementById('regPassword').value;
@@ -2289,13 +2356,26 @@ function doRegister() {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showToast('أدخل بريد إلكتروني صحيح'); return; }
   if (!password || password.length < 4) { showToast('كلمة السر: 4 حروف على الأقل'); return; }
   if (!phone) { showToast('أدخل رقم الهاتف'); return; }
+
+  const h = await hashPw(password);
+  let cloudOK = false;
+
+  if (h) {
+    const r = await apiUsers('register', { name, email, pwHash: h, phone, createdAt: new Date().toISOString() });
+    if (r && r.ok) cloudOK = true;
+    else if (r && r.error === 'email-exists') { showToast('البريد الإلكتروني مسجل بالفعل - سجل دخول'); return; }
+  }
+
+  // حفظ محلي دائماً (كاش للعمل بدون نت + التوافق مع النسخ القديمة)
   const users = getRegisteredUsers();
-  if (users.some(u => (u.email || '').toLowerCase() === email)) { showToast('البريد الإلكتروني مسجل بالفعل - سجل دخول'); return; }
-  users.push({ name, email, password, phone, image: userDataImage || '', createdAt: new Date().toISOString() });
-  saveRegisteredUsers(users);
+  if (users.some(u => (u.email || '').toLowerCase() === email) && !cloudOK) { showToast('البريد الإلكتروني مسجل بالفعل - سجل دخول'); return; }
+  const rec = { name, email, phone, createdAt: new Date().toISOString(), image: userDataImage || '' };
+  if (h) rec.pwHash = h; else rec.password = password; // بدون crypto → نفس سلوك النسخ القديمة محلياً
+  upsertLocalUser(rec);
+
   currentUser = { name, email, phone, image: userDataImage || '', loginTime: new Date().toISOString() };
   saveUserSession();
-  showToast('تم إنشاء الحساب: ' + name);
+  showToast(cloudOK ? 'تم إنشاء الحساب — يشتغل من أي موبايل بنفس الإيميل وكلمة السر' : 'تم إنشاء الحساب: ' + name);
   initApp();
 }
 
@@ -2314,22 +2394,21 @@ function initGoogleSignIn() {
   }
 }
 
-function handleGoogleCredential(response) {
+async function handleGoogleCredential(response) {
   try {
     const payload = JSON.parse(atob(response.credential.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
     const email = (payload.email || '').toLowerCase();
     if (!email) { showToast('فشل تسجيل الدخول بجوجل'); return; }
-    const users = getRegisteredUsers();
-    let user = users.find(u => (u.email || '').toLowerCase() === email);
-    if (!user) {
-      user = { name: payload.name || email.split('@')[0], email, password: '', phone: payload.phone_number || '', image: payload.picture || '', createdAt: new Date().toISOString() };
-      users.push(user);
-      saveRegisteredUsers(users);
-    }
-    currentUser = { name: user.name, email: user.email, phone: user.phone || '', image: user.image || '', loginTime: new Date().toISOString() };
+    let user = { name: payload.name || email.split('@')[0], email, phone: '', image: payload.picture || '' };
+
+    // سجّل/حدّث الحساب في السحابة عشان يشتغل من أي موبايل
+    const r = await apiUsers('login-google', { email, name: user.name, image: user.image, phone: user.phone });
+    if (r && r.ok && r.user) user = r.user;
+
+    upsertLocalUser({ name: user.name, email, phone: user.phone || '', image: user.image || '' });
+    currentUser = { name: user.name, email, phone: user.phone || '', image: user.image || '', loginTime: new Date().toISOString() };
     saveUserSession();
-    updateUserAvatar();
-    updateShopAvatar();
+    updateUserAvatar(); updateShopAvatar();
     showToast('مرحباً ' + user.name);
     initApp();
   } catch (e) {
