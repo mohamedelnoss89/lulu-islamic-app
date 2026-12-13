@@ -59,8 +59,13 @@ function seedMovements() {}
 const STORAGE_KEY = 'lulu_app_data';
 function saveData() {
   try {
+    // الصور بتتخزن في IndexedDB — مش جوه localStorage عشان ما تملّيش المساحة (5 ميجا بس)
+    const itemsToSave = ITEMS.map(i => {
+      if (i.image) { const c = Object.assign({}, i); delete c.image; c.hasImage = true; return c; }
+      return i;
+    });
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      items: ITEMS,
+      items: itemsToSave,
       suppliers: SUPPLIERS,
       purchases: PURCHASES,
       movements: MOVEMENTS,
@@ -70,9 +75,127 @@ function saveData() {
       cashReserve: cashReserve,
       reserveLog: reserveLog,
       reserveSettings: reserveSettings,
+      history: HISTORY,
       counters: { nextMovementId, nextSaleId, nextSupplierId, nextPurchaseId },
     }));
-  } catch (e) { console.error('خطأ في حفظ البيانات:', e); }
+  } catch (e) {
+    console.error('خطأ في حفظ البيانات:', e);
+    if (!window.__quotaWarned && e && (e.name === 'QuotaExceededError' || e.code === 22)) {
+      window.__quotaWarned = true;
+      if (typeof showToast === 'function') showToast('⚠ مساحة التخزين ممتلئة — البيانات الجديدة مش هتتحفظ!');
+    }
+  }
+}
+
+// ===== تخزين صور المنتجات في IndexedDB (مساحة أكبر بكثير من localStorage) =====
+// ده بيمنع اختفاء الصور بعد التحديث: localStorage بيمتلي بعد كام صورة وبيقع بصمت
+const IMG_DB = 'lulu_images_db';
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    try {
+      const req = indexedDB.open(IMG_DB, 1);
+      req.onupgradeneeded = () => { try { req.result.createObjectStore('images'); } catch (e) {} };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    } catch (e) { reject(e); }
+  });
+}
+async function idbPut(key, dataUrl) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('images', 'readwrite');
+    tx.objectStore('images').put(dataUrl, key);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function idbGet(key) {
+  const db = await idbOpen();
+  return new Promise((resolve) => {
+    const tx = db.transaction('images', 'readonly');
+    const r = tx.objectStore('images').get(key);
+    r.onsuccess = () => resolve(r.result || null);
+    r.onerror = () => resolve(null);
+  });
+}
+async function idbDelete(key) {
+  try { const db = await idbOpen(); const tx = db.transaction('images', 'readwrite'); tx.objectStore('images').delete(key); } catch (e) {}
+}
+
+// استرجاع صور الأصناف من IndexedDB + ترحيل الصور القديمة من localStorage
+async function restoreItemImages() {
+  try {
+    let migrated = false;
+    for (const it of ITEMS) {
+      if (it.image && !it.hasImage) {
+        try { await idbPut('item_' + it.id, it.image); } catch (e) {}
+        it.hasImage = true;
+        migrated = true;
+      } else if (!it.image && it.hasImage) {
+        const d = await idbGet('item_' + it.id);
+        if (d) it.image = d;
+      }
+    }
+    if (migrated) saveData();
+  } catch (e) { console.error('restoreItemImages:', e); }
+  if (typeof renderInventory === 'function') {
+    try { renderInventory(); renderDashboard(); renderSales(); } catch (e) {}
+  }
+}
+
+// ===== التواريخ وقفيل اليوم =====
+// أي حركات إيراد/مصروف من أيام سابقة (أو من قبل إضافة التواريخ) تتنقل تلقائياً للسجل بتاريخها
+// عشان كل يوم يبدأ نضيف والقديم يفضل محفوظ
+function archiveOldDays() {
+  const t = nowDateStr();
+  const byDate = {};
+  const keepRev = [], keepExp = [];
+  REVENUES.forEach(r => {
+    const d = r.date || '';
+    if (d === t) { keepRev.push(r); return; }
+    const g = byDate[d] = byDate[d] || { rev: 0, exp: 0, revenues: [], expenses: [] };
+    g.rev += r.amount; g.revenues.push(r);
+  });
+  EXPENSES.forEach(e => {
+    const d = e.date || '';
+    if (d === t) { keepExp.push(e); return; }
+    const g = byDate[d] = byDate[d] || { rev: 0, exp: 0, revenues: [], expenses: [] };
+    g.exp += e.amount; g.expenses.push(e);
+  });
+  const dates = Object.keys(byDate);
+  if (dates.length === 0) return false;
+  dates.sort();
+  dates.forEach(d => {
+    const g = byDate[d];
+    HISTORY.push({ date: d || '', rev: g.rev, exp: g.exp, net: g.rev - g.exp, revenues: g.revenues, expenses: g.expenses });
+  });
+  REVENUES = keepRev;
+  EXPENSES = keepExp;
+  sortHistory();
+  return true;
+}
+function sortHistory() {
+  HISTORY.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+}
+// زرار قفيل اليوم: ينقل حركات النهاردة للسجل بتاريخها ويبدأ يوم جديد نضيف
+function closeDay() {
+  const t = nowDateStr();
+  if (REVENUES.length === 0 && EXPENSES.length === 0) { showToast('مفيش حركات النهاردة عشان تقفلها'); return; }
+  if (!confirm('تقفيل يوم ' + t + ' ونقله للسجل؟\nهيبدأ يوم جديد نضيف والقديم يفضل محفوظ بالتاريخ.')) return;
+  const rev = REVENUES.reduce((s, r) => s + r.amount, 0);
+  const exp = EXPENSES.reduce((s, e) => s + e.amount, 0);
+  HISTORY.unshift({ date: t, closedAt: nowTimeStr(), rev, exp, net: rev - exp, revenues: REVENUES.slice(), expenses: EXPENSES.slice() });
+  sortHistory();
+  REVENUES = [];
+  EXPENSES = [];
+  saveData();
+  renderAccounts();
+  renderDashboard();
+  showToast('تم تقفيل اليوم ونقله للسجل — بدأنا يوم جديد');
+}
+function toggleHistDetail(idx) {
+  const el = document.getElementById('histDetail_' + idx);
+  if (el) el.classList.toggle('hidden');
 }
 function loadData() {
   try {
@@ -89,6 +212,7 @@ function loadData() {
     if (typeof data.cashReserve === 'number') cashReserve = data.cashReserve;
     if (data.reserveLog) reserveLog = data.reserveLog;
     if (data.reserveSettings) reserveSettings = data.reserveSettings;
+    if (data.history) { HISTORY.length = 0; (data.history || []).forEach(h => HISTORY.push(h)); }
     if (data.counters) {
       nextMovementId = data.counters.nextMovementId || 1;
       nextSaleId = data.counters.nextSaleId || 1;
@@ -778,6 +902,8 @@ function deleteItemFromModal() {
   if (!confirm('⚠ هل تريد حذف الصنف: ' + item.name + ' نهائياً؟\nسيتم حذف كل بياناته وحركاته.')) return;
   // حذف الصنف
   ITEMS = ITEMS.filter(i => i.id !== editingItemId);
+  // حذف صورته من مخزن الصور
+  idbDelete('item_' + editingItemId);
   // حذف حركاته
   MOVEMENTS = MOVEMENTS.filter(m => m.itemId !== editingItemId);
   // حذف من المبيعات
@@ -806,7 +932,7 @@ function deleteSupplierFromModal() {
   renderSuppliers();
 }
 
-function saveItemFromModal() {
+async function saveItemFromModal() {
   const name = document.getElementById('itemName').value.trim();
   const category = document.getElementById('itemCategory').value;
   const unit = document.getElementById('itemUnit').value;
@@ -820,7 +946,10 @@ function saveItemFromModal() {
 
   if (editingItemId === null) {
     const newId = Math.max(0, ...ITEMS.map(i => i.id)) + 1;
-    ITEMS.push({ id: newId, name, emoji: selectedEmoji, image: itemImageData, category, unit, balance, minThreshold, targetQty, status, withdrawalCount: 0, lastMovementDays: balance > 0 ? 0 : 9999, costPrice, notes });
+    ITEMS.push({ id: newId, name, emoji: selectedEmoji, image: itemImageData, hasImage: !!itemImageData, category, unit, balance, minThreshold, targetQty, status, withdrawalCount: 0, lastMovementDays: balance > 0 ? 0 : 9999, costPrice, notes });
+    if (itemImageData) {
+      try { await idbPut('item_' + newId, itemImageData); } catch (e) { showToast('تحذير: الصورة ما اتحفظتش نهائي'); }
+    }
     if (balance > 0) recordMovement(newId, 'stocktaking', balance, 'manual', 'رصيد افتتاحي');
     showToast('تمت إضافة الصنف: ' + name);
   } else {
@@ -831,6 +960,12 @@ function saveItemFromModal() {
       item.unit = unit; item.minThreshold = minThreshold; item.targetQty = targetQty;
       item.costPrice = costPrice; item.status = status; item.notes = notes;
       item.image = itemImageData;
+      if (itemImageData) {
+        try { await idbPut('item_' + item.id, itemImageData); item.hasImage = true; } catch (e) { showToast('تحذير: الصورة ما اتحفظتش نهائي'); }
+      } else if (item.hasImage) {
+        item.hasImage = false;
+        idbDelete('item_' + item.id);
+      }
       if (item.balance !== balance) {
         recordMovement(item.id, 'stocktaking', balance, 'adjustment', 'تعديل من شاشة الصنف');
       }
@@ -953,8 +1088,11 @@ function renderAccounts() {
   const today = new Date().toLocaleDateString('ar-EG', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
   document.getElementById('todayDate').textContent = today;
   document.getElementById('restockDate').textContent = '📅 ' + today;
-  const rev = REVENUES.reduce((s,r)=>s+r.amount,0);
-  const exp = EXPENSES.reduce((s,e)=>s+e.amount,0);
+  const t = nowDateStr();
+  const todayRevenues = REVENUES.filter(r => (r.date || t) === t);
+  const todayExpenses = EXPENSES.filter(e => (e.date || t) === t);
+  const rev = todayRevenues.reduce((s,r)=>s+r.amount,0);
+  const exp = todayExpenses.reduce((s,e)=>s+e.amount,0);
   const net = rev - exp;
   document.getElementById('accountsSummary').innerHTML = `
     <div class="summary-row"><span>إجمالي الإيرادات</span><span class="value" style="color:var(--revenue)">${fmtMoney(rev)}</span></div>
@@ -963,13 +1101,27 @@ function renderAccounts() {
     <div style="display:flex;gap:6px;margin-top:12px">
       <button class="supplier-btn" onclick="showScreen('reserve')" style="flex:1;padding:10px;font-size:12px;background:linear-gradient(135deg,var(--low-stock),#b8860b);color:white;border:none">💵 الدرج الاحتياطي: ${fmtMoney(cashReserve)}</button>
     </div>
+    <button class="close-day-btn" onclick="closeDay()">🔒 قفيل اليوم ونقله للسجل</button>
   `;
-  document.getElementById('revenuesList').innerHTML = REVENUES.length === 0 ? '<div class="alert-card" style="background:var(--surface)">لا توجد إيرادات</div>' : REVENUES.map(r => `<div class="txn-item txn-rev"><div class="txn-info"><div class="txn-desc">${r.desc}</div><div class="txn-sub">${r.time}</div></div><div style="display:flex;align-items:center;gap:8px"><span class="txn-amount">${fmtMoney(r.amount)}</span><button class="edit-icon-btn" onclick="deleteRevenue(${r.id})" title="حذف" style="width:28px;height:28px;border-radius:6px">🗑️</button></div></div>`).join('');
+  document.getElementById('revenuesList').innerHTML = todayRevenues.length === 0 ? '<div class="alert-card" style="background:var(--surface)">لا توجد إيرادات النهاردة</div>' : todayRevenues.map(r => `<div class="txn-item txn-rev"><div class="txn-info"><div class="txn-desc">${r.desc}</div><div class="txn-sub">🕐 ${r.time}${r.date && r.date !== t ? ' — ' + r.date : ''}</div></div><div style="display:flex;align-items:center;gap:8px"><span class="txn-amount">${fmtMoney(r.amount)}</span><button class="edit-icon-btn" onclick="deleteRevenue(${r.id})" title="حذف" style="width:28px;height:28px;border-radius:6px">🗑️</button></div></div>`).join('');
   const catLabels = { purchase:'شراء بضاعة', utilities:'كهرباء ومياه', rent:'إيجار', wages:'أجور', transport:'نقل ومواصلات', other:'مصروفات أخرى' };
-  document.getElementById('expensesList').innerHTML = EXPENSES.length === 0 ? '<div class="alert-card" style="background:var(--surface)">لا توجد مصروفات</div>' : EXPENSES.map(e => `<div class="txn-item txn-exp"><div class="txn-info"><div class="txn-desc">${e.desc || catLabels[e.category]}</div><div class="txn-sub">${catLabels[e.category]} - ${e.time}</div></div><div style="display:flex;align-items:center;gap:8px"><span class="txn-amount">${fmtMoney(e.amount)}</span><button class="edit-icon-btn" onclick="deleteExpense(${e.id})" title="حذف" style="width:28px;height:28px;border-radius:6px">🗑️</button></div></div>`).join('');
-  document.getElementById('historyList').innerHTML = HISTORY.map(h => {
-    const d = new Date(h.date).toLocaleDateString('ar-EG', { weekday:'long', day:'numeric', month:'long' });
-    return `<div class="history-item"><div><div class="history-date">${d}</div><div class="history-sub">إيراد: ${fmtNumber(h.rev)} | مصروف: ${fmtNumber(h.exp)}</div></div><div class="history-net" style="color:${h.net>=0?'var(--primary)':'var(--expense)'}">${fmtMoney(h.net)}</div></div>`;
+  document.getElementById('expensesList').innerHTML = todayExpenses.length === 0 ? '<div class="alert-card" style="background:var(--surface)">لا توجد مصروفات النهاردة</div>' : todayExpenses.map(e => `<div class="txn-item txn-exp"><div class="txn-info"><div class="txn-desc">${e.desc || catLabels[e.category]}</div><div class="txn-sub">${catLabels[e.category]} - 🕐 ${e.time}</div></div><div style="display:flex;align-items:center;gap:8px"><span class="txn-amount">${fmtMoney(e.amount)}</span><button class="edit-icon-btn" onclick="deleteExpense(${e.id})" title="حذف" style="width:28px;height:28px;border-radius:6px">🗑️</button></div></div>`).join('');
+  document.getElementById('historyList').innerHTML = HISTORY.length === 0 ? '<div class="alert-card" style="background:var(--surface)">السجل فاضي — لما تقفل اليوم هيتسجل هنا بتاريخه مع كل تفاصيله</div>' : HISTORY.map((h, idx) => {
+    const d = h.date ? new Date(h.date + 'T00:00:00').toLocaleDateString('ar-EG', { weekday:'long', day:'numeric', month:'long', year:'numeric' }) : 'سجل سابق (قبل إضافة التواريخ)';
+    const hasDetails = (h.revenues && h.revenues.length) || (h.expenses && h.expenses.length);
+    return `<div class="history-item">
+      <div class="history-main" ${hasDetails ? `onclick="toggleHistDetail(${idx})"` : ''} style="cursor:${hasDetails ? 'pointer' : 'default'}">
+        <div><div class="history-date">📅 ${d}${h.closedAt ? ` <small style="color:var(--text-secondary)">(اتقفل ${h.closedAt})</small>` : ''}</div><div class="history-sub">إيراد: ${fmtMoney(h.rev)} | مصروف: ${fmtMoney(h.exp)}</div></div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="history-net" style="color:${h.net>=0?'var(--primary)':'var(--expense)'}">${fmtMoney(h.net)}</div>
+          ${hasDetails ? '<span class="hist-chevron">▾</span>' : ''}
+        </div>
+      </div>
+      ${hasDetails ? `<div class="hist-details hidden" id="histDetail_${idx}">
+        ${(h.revenues && h.revenues.length) ? '<div class="hist-sec-title">💵 الإيرادات</div>' + h.revenues.map(r => `<div class="hist-row"><span>${r.desc || 'إيراد'} <small>🕐 ${r.time || ''}</small></span><b style="color:var(--revenue)">${fmtMoney(r.amount)}</b></div>`).join('') : ''}
+        ${(h.expenses && h.expenses.length) ? '<div class="hist-sec-title">📤 المصروفات</div>' + h.expenses.map(e => `<div class="hist-row"><span>${e.desc || catLabels[e.category] || 'مصروف'} <small>🕐 ${e.time || ''}</small></span><b style="color:var(--expense)">${fmtMoney(e.amount)}</b></div>`).join('') : ''}
+      </div>` : ''}
+    </div>`;
   }).join('');
 }
 
@@ -995,7 +1147,7 @@ function confirmModal() {
   const desc = document.getElementById('modalDesc').value.trim();
   if (isNaN(amount) || amount <= 0) { showToast('أدخل مبلغاً صحيحاً'); return; }
   if (modalMode === 'revenue') {
-    REVENUES.push({ id: Date.now(), amount, desc: desc || 'إيراد', time: nowTimeStr() });
+    REVENUES.push({ id: Date.now(), amount, desc: desc || 'إيراد', date: nowDateStr(), time: nowTimeStr() });
     // النسبة التلقائية للدرج الاحتياطي
     if (reserveSettings.autoPercent > 0) {
       const autoAmount = Math.round(amount * reserveSettings.autoPercent / 100);
@@ -1008,7 +1160,7 @@ function confirmModal() {
     showToast('تمت إضافة الإيراد');
   } else if (modalMode === 'expense') {
     const cat = document.getElementById('modalCategory').value;
-    EXPENSES.push({ id: Date.now(), amount, category: cat, desc, time: nowTimeStr() });
+    EXPENSES.push({ id: Date.now(), amount, category: cat, desc, date: nowDateStr(), time: nowTimeStr() });
     showToast('تمت إضافة المصروف');
   }
   saveData();
@@ -2372,6 +2524,9 @@ function downloadApp() {
 // ===== التهيئة =====
 document.addEventListener('DOMContentLoaded', () => {
   loadData();
+  // نقل حركات الأيام السابقة للسجل تلقائياً + استرجاع صور الأصناف من IndexedDB
+  if (archiveOldDays()) saveData();
+  restoreItemImages();
   seedMovements();
   loadTheme();
   registerSW();

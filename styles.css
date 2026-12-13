@@ -293,10 +293,19 @@ body.dark-mode { background: linear-gradient(135deg, #0a0e14 0%, #161b26 100%); 
 .txn-rev .txn-amount { color: var(--revenue); }
 .txn-exp .txn-amount { color: var(--expense); }
 
-.history-item { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+.history-item { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 8px; display: flex; flex-direction: column; }
+.history-main { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .history-date { font-size: 14px; font-weight: 600; }
 .history-sub { font-size: 11px; color: var(--text-secondary); }
 .history-net { font-weight: 700; font-size: 16px; }
+.hist-chevron { color: var(--text-secondary); font-size: 14px; }
+.hist-details { margin-top: 10px; border-top: 1px dashed var(--divider); padding-top: 4px; }
+.hist-sec-title { font-size: 12px; font-weight: 800; color: var(--text-secondary); margin: 8px 0 4px; }
+.hist-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--divider); font-size: 13px; color: var(--text-primary); gap: 8px; }
+.hist-row:last-child { border-bottom: none; }
+.hist-row small { color: var(--text-secondary); font-size: 11px; }
+.close-day-btn { width: 100%; margin-top: 8px; padding: 12px; border: none; border-radius: 12px; background: linear-gradient(135deg, #37474f, #263238); color: #fff; font-weight: 800; font-size: 14px; cursor: pointer; font-family: inherit; }
+.close-day-btn:active { transform: scale(.98); }
 
 /* الموردون */
 .debt-summary {
