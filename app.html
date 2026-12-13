@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=1.4.6">
+<link rel="stylesheet" href="styles.css?v=1.4.7">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -235,6 +235,21 @@
           <div id="inventoryList"></div>
         </div>
         <button class="fab" onclick="openAddItem()" title="إضافة صنف">+</button>
+      </div>
+
+      <!-- ===== المحل ===== -->
+      <div class="screen hidden" id="screen-shop">
+        <div class="appbar">
+          <div class="appbar-title">🏪 المحل</div>
+          <div class="appbar-actions">
+            <button class="icon-btn" onclick="toggleTheme()" title="الوضع الليلي">🌙</button>
+          </div>
+        </div>
+        <div class="screen-body">
+          <div id="shopSummary"></div>
+          <div class="info-note"><span>ℹ️</span> أي كمية تتسحب من المخزن بتظهر هنا تلقائياً على رف المحل.</div>
+          <div id="shopList"></div>
+        </div>
       </div>
 
       <!-- ===== المطلوب ===== -->
@@ -488,7 +503,7 @@
           <div class="settings-card">
             <div class="settings-section-title">ℹ️ معلومات التطبيق</div>
             <div class="settings-row"><span>الاسم</span><span>إدارة وتوجيه المحل</span></div>
-            <div class="settings-row"><span>الإصدار</span><span>1.5.0</span></div>
+            <div class="settings-row"><span>الإصدار</span><span>1.6.1</span></div>
             <div class="settings-row"><span>قاعدة البيانات</span><span>SQLite v1</span></div>
           </div>
         </div>
@@ -503,6 +518,9 @@
       <button class="nav-item" data-screen="inventory" onclick="showScreen('inventory')">
         <span class="nav-icon">📦</span><span class="nav-label">المخزن</span>
       </button>
+      <button class="nav-item" data-screen="shop" onclick="showScreen('shop')">
+        <span class="nav-icon">🏪</span><span class="nav-label">المحل</span>
+      </button>
       <button class="nav-item" data-screen="restock" onclick="showScreen('restock')">
         <span class="nav-icon">🛒</span><span class="nav-label">المطلوب</span>
       </button>
@@ -514,6 +532,13 @@
 </div>
 
 <div class="toast" id="toast"></div>
+
+<!-- تكبير صورة الصنف -->
+<div class="img-zoom-overlay hidden" id="imgZoomOverlay" onclick="closeImgZoom()">
+  <button class="img-zoom-close" onclick="event.stopPropagation();closeImgZoom()" title="إغلاق">✕</button>
+  <img class="img-zoom-img" id="imgZoomImg" src="" alt="">
+  <div class="img-zoom-hint">اضغط في أي مكان للإغلاق</div>
+</div>
 
 <!-- Modal الحسابات -->
 <div class="modal-overlay hidden" id="modalOverlay">
@@ -761,6 +786,6 @@
   </div>
 </div>
 
-<script src="app.js?v=1.6.0"></script>
+<script src="app.js?v=1.6.1"></script>
 </body>
 </html>

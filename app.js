@@ -66,6 +66,7 @@ let ITEMS = [];
 let SUPPLIERS = [];
 let PURCHASES = [];
 let MOVEMENTS = [];
+let SHOP = []; // رف المحل — اللي بيتسحب من المخزن بيظهر هنا (واحد لكل صنف)
 let nextMovementId = 1;
 let REVENUES = [];
 let EXPENSES = [];
@@ -246,6 +247,20 @@ function loadData() {
     if (data.suppliers) SUPPLIERS = data.suppliers;
     if (data.purchases) PURCHASES = data.purchases;
     if (data.movements) MOVEMENTS = data.movements;
+    if (data.shop) SHOP = data.shop;
+    else {
+      // ترحيل قديم: ابنِ رف المحل من حركات السحب اليدوية السابقة (مش المبيعات)
+      const map = {};
+      const reversedIds = {};
+      MOVEMENTS.forEach(m => { if (m.type === 'reversal' && m.notes && m.notes.startsWith('إلغاء الحركة #')) reversedIds[m.notes.replace('إلغاء الحركة #', '').trim()] = true; });
+      MOVEMENTS.forEach(m => {
+        if (m.type === 'withdrawal' && m.source !== 'sale' && !m.isReversed && !reversedIds[m.id]) {
+          if (ITEMS.some(i => i.id === m.itemId)) map[m.itemId] = (map[m.itemId] || 0) + (m.qty || 0);
+        }
+      });
+      SHOP = Object.keys(map).map(k => ({ itemId: Number(k), qty: map[k], lastDate: '', lastTime: '' }));
+      if (SHOP.length) window.__shopMigrated = true;
+    }
     if (data.revenues) REVENUES = data.revenues;
     if (data.expenses) EXPENSES = data.expenses;
     if (data.sales) SALES = data.sales;
@@ -307,7 +322,7 @@ let debtSupplierId = null;
 let navHistory = [];
 let currentScreenName = null;
 let suppressHistoryPush = false;
-const BACK_EXCLUDED = ['auth', 'setup', 'landing', 'pin', 'dashboard', 'inventory', 'restock', 'accounts', 'download'];
+const BACK_EXCLUDED = ['auth', 'setup', 'landing', 'pin', 'dashboard', 'inventory', 'shop', 'restock', 'accounts', 'download'];
 
 // ===== بيانات المستخدم والمحل =====
 let currentUser = null; // { name, image, loginTime }
@@ -385,6 +400,8 @@ function recordMovement(itemId, type, qty, source = 'manual', notes = '') {
   if (type === 'withdrawal') {
     item.withdrawalCount++;
     item.lastMovementDays = 0;
+    // السحب اليدوي للبضاعة → يظهر تلقائياً على رف المحل (المبيعات مش بتتحط على الرف)
+    if (source !== 'sale') shopAdd(itemId, Math.abs(qty));
   } else if (type === 'addition' || type === 'purchase') {
     item.lastMovementDays = 0;
   } else if (type === 'stocktaking') {
@@ -394,7 +411,7 @@ function recordMovement(itemId, type, qty, source = 'manual', notes = '') {
 }
 
 // ===== تبديل الشاشات =====
-const PERSIST_SCREENS = ['dashboard','inventory','restock','accounts','suppliers','purchases','reports','movements','sales','settings','itemdetail','reserve'];
+const PERSIST_SCREENS = ['dashboard','inventory','shop','restock','accounts','suppliers','purchases','reports','movements','sales','settings','itemdetail','reserve'];
 function showScreen(name) {
   // حفظ تاريخ التنقل لزرار الرجوع
   if (!suppressHistoryPush && currentScreenName && currentScreenName !== name) navHistory.push(currentScreenName);
@@ -417,6 +434,7 @@ function showScreen(name) {
   // تحديث الشاشة عند عرضها
   if (name === 'dashboard') renderDashboard();
   if (name === 'inventory') renderInventory();
+  if (name === 'shop') renderShop();
   if (name === 'restock') renderRestock();
   if (name === 'accounts') renderAccounts();
   if (name === 'suppliers') renderSuppliers();
@@ -700,10 +718,11 @@ function renderInventory() {
           <div style="display:flex;align-items:center">${getStatusBadge(state)}<button class="edit-icon-btn" onclick="openEditItem(${i.id})">✎</button></div>
         </div>
         <div class="item-img-row">
-          ${i.image ? `<img class="item-img-preview" src="${i.image}" alt="">` : `<div class="item-emoji">${i.emoji}</div>`}
+          ${i.image ? `<img class="item-img-preview clickable" src="${i.image}" alt="" onclick="openImgZoom(${i.id})">` : `<div class="item-emoji">${i.emoji}</div>`}
           <div class="item-main-info">
             <div class="item-balance-row"><span class="item-balance">${fmtQty(i.balance)}</span><span class="item-unit">${i.unit}</span></div>
             <div class="item-min">الحد الأدنى: ${fmtQty(i.minThreshold)} ${i.unit}${i.costPrice>0?' | تكلفة: '+i.costPrice+' ج.م':''} | ${getCategoryIcon(i.category)} ${getCategoryLabel(i.category)}</div>
+            ${shopHasItem(i.id) ? `<div class="item-shop-hint">🏪 متوفر على رف المحل: ${fmtQty(shopQtyOf(i.id))} ${i.unit}</div>` : ''}
           </div>
         </div>
         <div class="item-actions">
@@ -740,6 +759,161 @@ function adjustItemCustom(id) {
   if (isNaN(n) || n === 0) { showToast('قيمة غير صحيحة'); return; }
   adjustItem(id, n > 0 ? n : n);
 }
+
+// ===== صفحة المحل — كل اللي بيتسحب من المخزن بيظهر هنا على رف المحل =====
+function shopAdd(itemId, qty) {
+  if (!qty || qty <= 0) return;
+  let e = SHOP.find(s => s.itemId === itemId);
+  if (!e) { e = { itemId: itemId, qty: 0, lastDate: '', lastTime: '' }; SHOP.push(e); }
+  e.qty += qty;
+  e.lastDate = nowDateStr();
+  e.lastTime = nowTimeStr();
+}
+function shopRemove(itemId, qty) {
+  const e = SHOP.find(s => s.itemId === itemId);
+  if (!e) return;
+  e.qty = Math.max(0, e.qty - (qty || 0));
+  if (e.qty === 0) SHOP = SHOP.filter(s => s.itemId !== itemId);
+}
+function shopQtyOf(itemId) {
+  const e = SHOP.find(s => s.itemId === itemId);
+  return e ? e.qty : 0;
+}
+function shopHasItem(itemId) {
+  return SHOP.some(s => s.itemId === itemId && s.qty > 0);
+}
+
+function renderShop() {
+  const list = SHOP.filter(s => ITEMS.some(i => i.id === s.itemId));
+  const totalQty = list.reduce((a, s) => a + s.qty, 0);
+  const summary = document.getElementById('shopSummary');
+  if (summary) summary.innerHTML = `
+    <div class="shop-sum-card">
+      <div class="shop-sum-cell"><div class="shop-sum-num">${list.length}</div><div class="shop-sum-label">صنف على رف المحل</div></div>
+      <div class="shop-sum-cell"><div class="shop-sum-num">${fmtQty(totalQty)}</div><div class="shop-sum-label">إجمالي الكميات</div></div>
+      <div class="shop-sum-cell"><div class="shop-sum-num">${ITEMS.length}</div><div class="shop-sum-label">أصناف المخزن</div></div>
+    </div>`;
+  const wrap = document.getElementById('shopList');
+  if (!wrap) return;
+  if (list.length === 0) {
+    wrap.innerHTML = '<div class="shop-empty"><div style="font-size:52px;margin-bottom:12px">🏪</div>رف المحل فاضي دلوقتي<br><span style="font-size:13px">لما تسحب أي كمية من المخزن (➖ سحب) هتظهر هنا تلقائياً</span></div>';
+    return;
+  }
+  // ترتيب: آخر سحب الأول
+  list.sort((a, b) => {
+    const da = (a.lastDate || '') + ' ' + (a.lastTime || '');
+    const db = (b.lastDate || '') + ' ' + (b.lastTime || '');
+    if (da !== db) return db.localeCompare(da);
+    return a.itemId - b.itemId;
+  });
+  let html = '';
+  list.forEach(s => {
+    const item = ITEMS.find(i => i.id === s.itemId);
+    if (!item) return;
+    html += `<div class="shop-card">
+      <div class="shop-card-head">
+        ${item.image
+          ? `<img class="shop-item-img" src="${item.image}" onclick="openImgZoom(${item.id})" alt="">`
+          : `<div class="shop-item-emoji">${item.emoji}</div>`}
+        <div class="shop-card-info">
+          <div class="shop-item-name">${item.name}</div>
+          <div class="shop-item-cat">${getCategoryIcon(item.category)} ${getCategoryLabel(item.category)}</div>
+          <div class="shop-item-warehouse">📦 رصيد المخزن: ${fmtQty(item.balance)} ${item.unit}</div>
+        </div>
+        <div class="shop-qty-box">
+          <div class="shop-qty">${fmtQty(s.qty)}</div>
+          <div class="shop-qty-unit">${item.unit} على الرف</div>
+        </div>
+      </div>
+      ${s.lastDate ? `<div class="shop-card-time">آخر سحب: 📅 ${s.lastDate}${s.lastTime ? ' — 🕐 ' + s.lastTime : ''}</div>` : ''}
+      <div class="shop-card-actions">
+        <button class="action-btn sub" onclick="shopSell(${item.id})">🛒 بيع من المحل</button>
+        <button class="action-btn add" onclick="shopReturn(${item.id})">↩ رجّع للمخزن</button>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:6px">
+        <button class="supplier-btn" onclick="shopEditQty(${item.id})">✎ تعديل الكمية</button>
+        <button class="supplier-btn" onclick="shopDeleteEntry(${item.id})">🗑 حذف</button>
+      </div>
+    </div>`;
+  });
+  wrap.innerHTML = html;
+}
+
+function shopSell(id) {
+  const e = SHOP.find(s => s.itemId === id);
+  const item = ITEMS.find(i => i.id === id);
+  if (!e || !item) return;
+  const q = prompt('كمية البيع من المحل لـ ' + item.name + '\n(المتاح على الرف: ' + fmtQty(e.qty) + ' ' + item.unit + '):', '1');
+  if (q === null) return;
+  const n = parseFloat(q);
+  if (isNaN(n) || n <= 0) { showToast('قيمة غير صحيحة'); return; }
+  if (n > e.qty) { showToast('الكمية أكبر من الموجود على الرف'); return; }
+  shopRemove(id, n);
+  showToast('تم بيع ' + fmtQty(n) + ' ' + item.unit + ' من المحل');
+  saveData();
+  renderShop(); renderDashboard();
+}
+
+function shopReturn(id) {
+  const e = SHOP.find(s => s.itemId === id);
+  const item = ITEMS.find(i => i.id === id);
+  if (!e || !item) return;
+  const q = prompt('كمية الرجوع للمخزن من ' + item.name + '\n(المتاح على الرف: ' + fmtQty(e.qty) + ' ' + item.unit + '):', '1');
+  if (q === null) return;
+  const n = parseFloat(q);
+  if (isNaN(n) || n <= 0) { showToast('قيمة غير صحيحة'); return; }
+  if (n > e.qty) { showToast('الكمية أكبر من الموجود على الرف'); return; }
+  recordMovement(id, 'addition', n, 'shop-return', 'رجوع من المحل');
+  shopRemove(id, n);
+  showToast('رجعت ' + fmtQty(n) + ' ' + item.unit + ' للمخزن');
+  saveData();
+  renderShop(); renderInventory(); renderDashboard(); renderRestock();
+}
+
+function shopEditQty(id) {
+  const e = SHOP.find(s => s.itemId === id);
+  const item = ITEMS.find(i => i.id === id);
+  if (!e || !item) return;
+  const q = prompt('تعديل كمية ' + item.name + ' على رف المحل:', e.qty);
+  if (q === null) return;
+  const n = parseFloat(q);
+  if (isNaN(n) || n < 0) { showToast('قيمة غير صحيحة'); return; }
+  if (n === 0) { SHOP = SHOP.filter(s => s.itemId !== id); }
+  else e.qty = n;
+  showToast('تم تعديل الكمية');
+  saveData();
+  renderShop();
+}
+
+function shopDeleteEntry(id) {
+  const item = ITEMS.find(i => i.id === id);
+  if (!item) return;
+  if (!confirm('حذف ' + item.name + ' من صفحة المحل؟\n(الكمية مش هترجع للمخزن)')) return;
+  SHOP = SHOP.filter(s => s.itemId !== id);
+  showToast('تم الحذف من المحل');
+  saveData();
+  renderShop();
+}
+
+// ===== تكبير صورة الصنف على الشاشة =====
+async function openImgZoom(itemId) {
+  const item = ITEMS.find(i => i.id === itemId);
+  if (!item) return;
+  let src = item.image || '';
+  if (!src) { try { src = (await idbGet('item_' + itemId)) || ''; } catch (e) { src = ''; } }
+  if (!src) { showToast('الصنف ده معندوش صورة'); return; }
+  const el = document.getElementById('imgZoomOverlay');
+  if (!el) return;
+  document.getElementById('imgZoomImg').src = src;
+  el.classList.remove('hidden');
+}
+function closeImgZoom() {
+  const el = document.getElementById('imgZoomOverlay');
+  if (el) el.classList.add('hidden');
+  const img = document.getElementById('imgZoomImg');
+  if (img) img.src = '';
+}
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeImgZoom(); });
 
 // ===== تفاصيل الصنف =====
 function openItemDetail(id) {
@@ -949,6 +1123,8 @@ function deleteItemFromModal() {
   cloudQueueImageDelete('item_' + editingItemId);
   // حذف حركاته
   MOVEMENTS = MOVEMENTS.filter(m => m.itemId !== editingItemId);
+  // حذفه من رف المحل
+  SHOP = SHOP.filter(s => s.itemId !== editingItemId);
   // حذف من المبيعات
   SALES = SALES.filter(s => s.itemId !== editingItemId);
   // حذف من بنود المشتريات
@@ -1933,6 +2109,8 @@ function reverseMovement(id) {
     notes: 'إلغاء الحركة #' + m.id,
   });
   item.balance = newBalance;
+  // لو الحركة الملغاة كانت سحب يدوي → نزّل الكمية من رف المحل
+  if (m.type === 'withdrawal' && m.source !== 'sale') shopRemove(m.itemId, m.qty);
   m.isReversed = true;
   saveData();
   showToast('تم إلغاء الحركة');
@@ -2025,6 +2203,7 @@ function exportJSON() {
     suppliers: SUPPLIERS,
     purchases: PURCHASES,
     movements: MOVEMENTS,
+    shop: SHOP,
     revenues: REVENUES,
     expenses: EXPENSES,
     sales: SALES,
@@ -2050,6 +2229,8 @@ function handleImportFile(event) {
       if (data.suppliers) SUPPLIERS = data.suppliers;
       if (data.purchases) PURCHASES = data.purchases;
       if (data.movements) MOVEMENTS = data.movements;
+      if (data.shop) SHOP = data.shop;
+      else SHOP = []; // نسخة قديمة بدون رف محل → نبنيه من الحركات بعدين
       if (data.revenues) REVENUES = data.revenues;
       if (data.expenses) EXPENSES = data.expenses;
       if (data.sales) SALES = data.sales;
@@ -2058,6 +2239,15 @@ function handleImportFile(event) {
         nextSaleId = data.counters.nextSaleId || 1;
         nextSupplierId = data.counters.nextSupplierId || 1;
         nextPurchaseId = data.counters.nextPurchaseId || 1;
+      }
+      if (!data.shop && MOVEMENTS.length) {
+        const map = {};
+        MOVEMENTS.forEach(m => {
+          if (m.type === 'withdrawal' && m.source !== 'sale' && !m.isReversed && ITEMS.some(i => i.id === m.itemId)) {
+            map[m.itemId] = (map[m.itemId] || 0) + (m.qty || 0);
+          }
+        });
+        SHOP = Object.keys(map).map(k => ({ itemId: Number(k), qty: map[k], lastDate: '', lastTime: '' }));
       }
       saveData();
       showToast('تمت الاستعادة بنجاح');
@@ -2431,6 +2621,7 @@ function buildDataPayload() {
     suppliers: SUPPLIERS,
     purchases: PURCHASES,
     movements: MOVEMENTS,
+    shop: SHOP,
     revenues: REVENUES,
     expenses: EXPENSES,
     sales: SALES,
@@ -3049,6 +3240,8 @@ document.addEventListener('DOMContentLoaded', () => {
   loadData();
   // نقل حركات الأيام السابقة للسجل تلقائياً + استرجاع صور الأصناف من IndexedDB
   if (archiveOldDays()) saveData();
+  // لو رف المحل اتولّد من الحركات القديمة (ترحيل) → احفظه
+  if (window.__shopMigrated) { delete window.__shopMigrated; saveData(); }
   restoreItemImages();
   seedMovements();
   loadTheme();
