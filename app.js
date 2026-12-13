@@ -70,8 +70,8 @@ let nextMovementId = 1;
 let REVENUES = [];
 let EXPENSES = [];
 let SALES = [];
-let cashReserve = 0; // الدرج الاحتياطي
-let reserveLog = []; // سجل عمليات الدرج الاحتياطي
+let cashReserve = 0; // الخزنة
+let reserveLog = []; // سجل عمليات الخزنة
 let reserveSettings = { target: 0, autoPercent: 0, alert: false }; // إعدادات
 let nextSaleId = 1;
 const HISTORY = [];
@@ -175,13 +175,13 @@ function archiveOldDays() {
   const byDate = {};
   const keepRev = [], keepExp = [];
   REVENUES.forEach(r => {
-    const d = r.date || '';
+    const d = r.date || t; // حركة من غير تاريخ = تُعتبر من حركات النهاردة
     if (d === t) { keepRev.push(r); return; }
     const g = byDate[d] = byDate[d] || { rev: 0, exp: 0, revenues: [], expenses: [] };
     g.rev += r.amount; g.revenues.push(r);
   });
   EXPENSES.forEach(e => {
-    const d = e.date || '';
+    const d = e.date || t; // فاتورة/حركة من غير تاريخ = تُعتبر من حركات النهاردة (مش قديمة)
     if (d === t) { keepExp.push(e); return; }
     const g = byDate[d] = byDate[d] || { rev: 0, exp: 0, revenues: [], expenses: [] };
     g.exp += e.amount; g.expenses.push(e);
@@ -281,6 +281,7 @@ let selectedEmoji = '🧴';
 let stocktakeItemId = null;
 let paymentSupplierId = null;
 let purchaseLines = [];
+let editingPurchaseId = null; // لوضع تعديل فاتورة شراء موجودة
 let saleLines = [];
 let nextSupplierId = 1;
 let nextPurchaseId = 1;
@@ -1123,7 +1124,7 @@ function renderAccounts() {
     <div class="summary-row"><span>إجمالي المصروفات</span><span class="value" style="color:var(--expense)">${fmtMoney(exp)}</span></div>
     <div class="summary-row" style="border-top:2px solid var(--primary);padding-top:12px"><span><strong>صافي الدرج</strong></span><span class="value" style="color:${net>=0?'var(--primary)':'var(--expense)'};font-size:18px">${fmtMoney(net)}</span></div>
     <div style="display:flex;gap:6px;margin-top:12px">
-      <button class="supplier-btn" onclick="showScreen('reserve')" style="flex:1;padding:10px;font-size:12px;background:linear-gradient(135deg,var(--low-stock),#b8860b);color:white;border:none">💵 الدرج الاحتياطي: ${fmtMoney(cashReserve)}</button>
+      <button class="supplier-btn" onclick="showScreen('reserve')" style="flex:1;padding:10px;font-size:12px;background:linear-gradient(135deg,var(--low-stock),#b8860b);color:white;border:none">💵 الخزنة: ${fmtMoney(cashReserve)}</button>
     </div>
     <button class="close-day-btn" onclick="closeDay()">🔒 قفيل اليوم ونقله للسجل</button>
   `;
@@ -1172,13 +1173,13 @@ function confirmModal() {
   if (isNaN(amount) || amount <= 0) { showToast('أدخل مبلغاً صحيحاً'); return; }
   if (modalMode === 'revenue') {
     REVENUES.push({ id: Date.now(), amount, desc: desc || 'إيراد', date: nowDateStr(), time: nowTimeStr() });
-    // النسبة التلقائية للدرج الاحتياطي
+    // النسبة التلقائية للخزنة
     if (reserveSettings.autoPercent > 0) {
       const autoAmount = Math.round(amount * reserveSettings.autoPercent / 100);
       if (autoAmount > 0) {
         cashReserve += autoAmount;
         reserveLog.unshift({ id: Date.now(), type: 'add', amount: autoAmount, balance: cashReserve, date: nowDateStr(), time: nowTimeStr(), auto: true });
-        showToast(`تمت إضافة ${reserveSettings.autoPercent}% تلقائياً للدرج الاحتياطي: ${fmtMoney(autoAmount)}`);
+        showToast(`تمت إضافة ${reserveSettings.autoPercent}% تلقائياً للخزنة: ${fmtMoney(autoAmount)}`);
       }
     }
     showToast('تمت إضافة الإيراد');
@@ -1200,9 +1201,9 @@ function deleteRevenue(id) {
   showToast('تم حذف الإيراد');
 }
 
-// ===== الدرج الاحتياطي =====
+// ===== الخزنة =====
 function addToReserve() {
-  const amount = prompt('كم تريد إضافة للدرج الاحتياطي؟');
+  const amount = prompt('كم تريد إضافة للخزنة؟');
   if (amount === null) return;
   const n = parseFloat(amount);
   if (isNaN(n) || n <= 0) { showToast('مبلغ غير صحيح'); return; }
@@ -1210,26 +1211,26 @@ function addToReserve() {
   reserveLog.unshift({ id: Date.now(), type: 'add', amount: n, balance: cashReserve, date: nowDateStr(), time: nowTimeStr() });
   saveData();
   renderReserve(); renderAccounts(); renderDashboard();
-  showToast('تمت الإضافة للدرج الاحتياطي: ' + fmtMoney(n));
+  showToast('تمت الإضافة للخزنة: ' + fmtMoney(n));
 }
 function withdrawFromReserve() {
-  if (cashReserve <= 0) { showToast('الدرج الاحتياطي فارغ'); return; }
-  const amount = prompt('كم تريد سحب من الدرج الاحتياطي؟\nالمتاح: ' + fmtMoney(cashReserve));
+  if (cashReserve <= 0) { showToast('الخزنة فاضية'); return; }
+  const amount = prompt('كم تريد سحب من الخزنة؟\nالمتاح: ' + fmtMoney(cashReserve));
   if (amount === null) return;
   const n = parseFloat(amount);
   if (isNaN(n) || n <= 0) { showToast('مبلغ غير صحيح'); return; }
   if (n > cashReserve) { showToast('المبلغ أكبر من المتاح'); return; }
   cashReserve -= n;
-  // السحب من الاحتياطي بيتحول للدرج الأساسي (يتسجل كإيراد في حسابات النهاردة)
+  // السحب من الخزنة بيتحول للدرج الأساسي (يتسجل كإيراد في حسابات النهاردة)
   const logId = Date.now();
   reserveLog.unshift({ id: logId, type: 'withdraw', amount: n, balance: cashReserve, date: nowDateStr(), time: nowTimeStr(), transfer: true });
-  REVENUES.push({ id: logId + 1, amount: n, desc: 'تحويل من الدرج الاحتياطي', date: nowDateStr(), time: nowTimeStr(), reserveRef: logId });
+  REVENUES.push({ id: logId + 1, amount: n, desc: 'تحويل من الخزنة', date: nowDateStr(), time: nowTimeStr(), reserveRef: logId });
   saveData();
   renderReserve(); renderAccounts(); renderDashboard();
-  showToast('تم تحويل ' + fmtMoney(n) + ' من الاحتياطي للدرج الأساسي');
+  showToast('تم تحويل ' + fmtMoney(n) + ' من الخزنة للدرج الأساسي');
 }
 
-// عرض شاشة الدرج الاحتياطي
+// عرض شاشة الخزنة
 function renderReserve() {
   document.getElementById('reserveValue').textContent = fmtMoney(cashReserve);
 
@@ -1241,7 +1242,7 @@ function renderReserve() {
   if (autoInput) autoInput.value = reserveSettings.autoPercent || '';
   if (alertCheckbox) alertCheckbox.checked = reserveSettings.alert || false;
 
-  // تنبيه نقص الاحتياطي
+  // تنبيه نقص الخزنة
   const alertMsg = document.getElementById('reserveAlertMsg');
   if (alertMsg) {
     const showAlert = reserveSettings.alert && reserveSettings.target > 0 && cashReserve < reserveSettings.target;
@@ -1263,16 +1264,16 @@ function renderReserve() {
         }).join('');
     // زر تصفير الدرج
     if (cashReserve > 0) {
-      logEl.innerHTML += `<button class="delete-item-btn" onclick="clearReserve()" style="margin-top:12px">🗑️ تصفير الدرج الاحتياطي بالكامل</button>`;
+      logEl.innerHTML += `<button class="delete-item-btn" onclick="clearReserve()" style="margin-top:12px">🗑️ تصفير الخزنة بالكامل</button>`;
     }
   }
 }
 
-// حذف عملية من سجل الدرج الاحتياطي
+// حذف عملية من سجل الخزنة
 function deleteReserveLog(id) {
   const entry = reserveLog.find(e => e.id === id);
   if (!entry) return;
-  if (!confirm('حذف هذه العملية؟\nسيتم تعديل رصيد الدرج الاحتياطي.')) return;
+  if (!confirm('حذف هذه العملية؟\nسيتم تعديل رصيد الخزنة.')) return;
   // عكس أثر العملية
   if (entry.type === 'add') {
     cashReserve -= entry.amount;
@@ -1290,18 +1291,18 @@ function deleteReserveLog(id) {
   showToast('تم حذف العملية');
 }
 
-// تصفير الدرج الاحتياطي
+// تصفير الخزنة
 function clearReserve() {
   if (cashReserve <= 0) { showToast('الدرج فارغ'); return; }
-  if (!confirm('⚠ تصفير الدرج الاحتياطي بالكامل؟\nسيصبح الرصيد صفر.')) return;
+  if (!confirm('⚠ تصفير الخزنة بالكامل؟\nسيصبح الرصيد صفر.')) return;
   cashReserve = 0;
   reserveLog = [];
   saveData();
   renderReserve(); renderAccounts(); renderDashboard();
-  showToast('تم تصفير الدرج الاحتياطي');
+  showToast('تم تصفير الخزنة');
 }
 
-// حفظ إعدادات الدرج الاحتياطي
+// حفظ إعدادات الخزنة
 function saveReserveSettings() {
   reserveSettings.target = parseFloat(document.getElementById('reserveTarget').value) || 0;
   reserveSettings.autoPercent = parseFloat(document.getElementById('reserveAutoPercent').value) || 0;
@@ -1330,13 +1331,31 @@ function deleteSale(id) {
   renderSales(); renderDashboard(); renderAccounts();
   showToast('تم حذف البيع');
 }
-// حذف فاتورة شراء
+// حذف فاتورة شراء — بيرجّع أثرها من المخزون والمورد والحسابات
 function deletePurchase(id) {
-  if (!confirm('حذف هذه الفاتورة؟')) return;
-  PURCHASES = PURCHASES.filter(p => p.id !== id);
+  const p = PURCHASES.find(x => x.id === id);
+  if (!p) return;
+  if (!confirm('حذف فاتورة شراء #' + id + '؟\nهيتم رجوع أرصدة المخزون وحساب المورد وشيل مصروف الدفعة من حسابات النهاردة.')) return;
+  revertPurchaseEffects(p);
+  PURCHASES = PURCHASES.filter(x => x.id !== id);
   saveData();
-  renderPurchases(); renderDashboard(); renderAccounts();
-  showToast('تم حذف الفاتورة');
+  renderPurchases(); renderInventory(); renderDashboard(); renderAccounts(); renderSuppliers();
+  showToast('تم حذف الفاتورة ورجوع كل الأثر');
+}
+
+// تعديل فاتورة شراء موجودة
+function editPurchase(id) {
+  const p = PURCHASES.find(x => x.id === id);
+  if (!p) return;
+  editingPurchaseId = id;
+  document.getElementById('purchaseModalTitle').textContent = '✎ تعديل فاتورة شراء #' + id;
+  document.getElementById('purchaseSupplier').value = p.supplierName || '';
+  document.getElementById('purchasePaid').value = p.paid || 0;
+  document.getElementById('purchaseNotes').value = p.notes || '';
+  purchaseLines = p.lines.map(l => ({ itemName: l.itemName, qty: l.qty, costPrice: l.costPrice }));
+  renderPurchaseLines();
+  updatePurchaseRemaining();
+  document.getElementById('purchaseModalOverlay').classList.remove('hidden');
 }
 
 // ===== الموردون =====
@@ -1507,12 +1526,17 @@ function renderPurchases() {
       </div>
       <div class="purchase-amounts"><span class="total">الإجمالي: ${fmtMoney(p.total)}</span><span class="remaining">متبقي: ${fmtMoney(p.remaining)}</span></div>
       <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">بنود: ${p.lines.length} | مدفوع: ${fmtMoney(p.paid)}</div>
-      <button class="edit-icon-btn" onclick="deletePurchase(${p.id})" title="حذف" style="width:28px;height:28px;border-radius:6px;margin-top:8px">🗑️ حذف الفاتورة</button>
+      <div style="display:flex;gap:6px;margin-top:8px">
+        <button class="edit-icon-btn" onclick="editPurchase(${p.id})" title="تعديل" style="flex:1;height:34px;border-radius:8px;background:rgba(25,118,210,.12);color:var(--primary);font-weight:700">✎ تعديل الفاتورة</button>
+        <button class="edit-icon-btn" onclick="deletePurchase(${p.id})" title="حذف" style="flex:1;height:34px;border-radius:8px;background:rgba(198,40,40,.12);color:var(--out-stock);font-weight:700">🗑️ حذف الفاتورة</button>
+      </div>
     </div>`;
   }).reverse().join('');
 }
 
 function openAddPurchase() {
+  editingPurchaseId = null;
+  document.getElementById('purchaseModalTitle').textContent = 'فاتورة شراء جديدة';
   purchaseLines = [];
   document.getElementById('purchaseSupplier').value = '';
   document.getElementById('purchasePaid').value = '0';
@@ -1520,7 +1544,7 @@ function openAddPurchase() {
   addPurchaseLine();
   document.getElementById('purchaseModalOverlay').classList.remove('hidden');
 }
-function closePurchaseModal() { document.getElementById('purchaseModalOverlay').classList.add('hidden'); purchaseLines = []; }
+function closePurchaseModal() { document.getElementById('purchaseModalOverlay').classList.add('hidden'); purchaseLines = []; editingPurchaseId = null; }
 
 function addPurchaseLine() {
   purchaseLines.push({ itemName: '', qty: 1, costPrice: 0 });
@@ -1588,19 +1612,71 @@ function savePurchase() {
   const remaining = total - paid;
   const notes = document.getElementById('purchaseNotes').value.trim();
 
+  // ===== وضع التعديل: رجّع أثر الفاتورة القديمة ثم طبّق الجديدة =====
+  if (editingPurchaseId) {
+    const p = PURCHASES.find(x => x.id === editingPurchaseId);
+    if (p) {
+      revertPurchaseEffects(p);
+      p.supplierName = supplierName;
+      p.lines = lines;
+      p.total = total;
+      p.paid = paid;
+      p.remaining = remaining;
+      p.notes = notes;
+      applyPurchaseEffects(p.id, lines, total, paid, supplierName);
+      saveData();
+      showToast('تم تعديل الفاتورة وتحديث المخزون والحسابات');
+      closePurchaseModal();
+      editingPurchaseId = null;
+      renderPurchases(); renderInventory(); renderDashboard(); renderAccounts(); renderSuppliers();
+      return;
+    }
+    editingPurchaseId = null;
+  }
+
   const purchaseId = nextPurchaseId++;
   PURCHASES.push({ id: purchaseId, supplierName, supplierId: null, date: nowDateStr(), lines, total, paid, remaining, notes });
+  applyPurchaseEffects(purchaseId, lines, total, paid, supplierName);
 
+  saveData();
+  showToast('تم حفظ الفاتورة وتحديث المخزون');
+  closePurchaseModal();
+  renderPurchases(); renderInventory(); renderDashboard(); renderAccounts(); renderSuppliers();
+}
+
+// رجوع كل آثار فاتورة شراء (مخزون + مورد + مصروف الدفعة) قبل تعديلها أو حذفها
+function revertPurchaseEffects(p) {
+  // رجوع أرصدة المخزون وحركات الوارد بتاعة الفاتورة دي
+  p.lines.forEach(l => {
+    const item = ITEMS.find(i => i.name.toLowerCase() === (l.itemName || '').toLowerCase());
+    if (item && l.qty > 0) item.balance = Math.max(0, item.balance - l.qty);
+  });
+  MOVEMENTS = MOVEMENTS.filter(m => !(m.type === 'purchase' && m.notes === 'فاتورة شراء #' + p.id));
+  // رجوع حساب المورد
+  if (p.supplierName) {
+    const s = SUPPLIERS.find(x => x.name.toLowerCase() === p.supplierName.toLowerCase());
+    if (s) {
+      s.totalDue -= p.total;
+      s.totalPaid -= p.paid;
+      if (s.totalDue < 0) s.totalDue = 0;
+      if (s.totalPaid < 0) s.totalPaid = 0;
+      s.balance = s.totalDue - s.totalPaid;
+    }
+  }
+  // شيل مصروف الدفعة لو لسه في حسابات اليوم الحالي
+  EXPENSES = EXPENSES.filter(e => e.desc !== 'دفعة فاتورة شراء #' + p.id);
+}
+
+// تطبيق آثار فاتورة شراء (مخزون + مورد + مصروف الدفعة بالتاريخ)
+function applyPurchaseEffects(purchaseId, lines, total, paid, supplierName) {
   // تحديث المخزون + تسجيل حركات وارد (للأصناف الموجودة فقط)
-  validLines.forEach(l => {
-    const name = l.itemName.trim();
-    const item = ITEMS.find(i => i.name.toLowerCase() === name.toLowerCase());
+  lines.forEach(l => {
+    const item = ITEMS.find(i => i.name.toLowerCase() === l.itemName.toLowerCase());
     if (item) {
       recordMovement(item.id, 'purchase', l.qty, 'purchase', 'فاتورة شراء #' + purchaseId);
       if (l.costPrice > 0) item.costPrice = l.costPrice;
     }
   });
-
   // تحديث حساب المورد (لو موجود بالاسم)
   if (supplierName) {
     const s = SUPPLIERS.find(x => x.name.toLowerCase() === supplierName.toLowerCase());
@@ -1610,16 +1686,10 @@ function savePurchase() {
       s.balance = s.totalDue - s.totalPaid;
     }
   }
-
-  // تسجيل المدفوع كمصروف
+  // تسجيل المدفوع كمصروف — بالتاريخ عشان ماتقعش من الحسابات بعد الريفريش
   if (paid > 0) {
-    EXPENSES.push({ id: Date.now(), amount: paid, category: 'purchase', desc: 'دفعة فاتورة شراء #' + purchaseId, time: nowTimeStr() });
+    EXPENSES.push({ id: Date.now(), amount: paid, category: 'purchase', desc: 'دفعة فاتورة شراء #' + purchaseId, date: nowDateStr(), time: nowTimeStr() });
   }
-
-  saveData();
-  showToast('تم حفظ الفاتورة وتحديث المخزون');
-  closePurchaseModal();
-  renderPurchases(); renderInventory(); renderDashboard(); renderAccounts();
 }
 
 // ===== المبيعات =====
@@ -1765,7 +1835,7 @@ function confirmSale() {
 
   // إضافة إيراد (النقدي فقط)
   if (paymentType === 'cash') {
-    // النسبة التلقائية للدرج الاحتياطي
+    // النسبة التلقائية للخزنة
     if (reserveSettings.autoPercent > 0) {
       const autoAmount = Math.round(totalAll * reserveSettings.autoPercent / 100);
       if (autoAmount > 0) {

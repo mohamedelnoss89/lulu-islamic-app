@@ -317,11 +317,11 @@
         <button class="fab" onclick="openAddPurchase()" title="فاتورة شراء جديدة">+</button>
       </div>
 
-      <!-- ===== الدرج الاحتياطي ===== -->
+      <!-- ===== الخزنة ===== -->
       <div class="screen hidden" id="screen-reserve">
         <div class="appbar">
           <button class="icon-btn" onclick="showScreen('accounts')">←</button>
-          <div class="appbar-title">الدرج الاحتياطي</div>
+          <div class="appbar-title">الخزنة</div>
           <div class="appbar-actions">
             <button class="icon-btn" onclick="toggleTheme()" id="themeBtn2">🌙</button>
           </div>
@@ -329,7 +329,7 @@
         <div class="screen-body">
           <!-- بطاقة المبلغ الحالي -->
           <div class="net-card" id="reserveCard" style="background:linear-gradient(135deg,var(--low-stock),#b8860b)">
-            <div><div class="net-label">رصيد الدرج الاحتياطي</div><div class="net-value" id="reserveValue">0 ج.م</div></div>
+            <div><div class="net-label">رصيد الخزنة</div><div class="net-value" id="reserveValue">0 ج.م</div></div>
             <div class="net-icon">💵</div>
           </div>
 
@@ -339,11 +339,11 @@
             <button class="btn-expense" onclick="withdrawFromReserve()">➖ سحب</button>
           </div>
 
-          <!-- إعدادات الدرج الاحتياطي -->
+          <!-- إعدادات الخزنة -->
           <div class="settings-card">
-            <div class="settings-section-title">⚙️ إعدادات الدرج الاحتياطي</div>
+            <div class="settings-section-title">⚙️ إعدادات الخزنة</div>
             <div class="form-field">
-              <label>المبلغ المستهدف للدرج الاحتياطي</label>
+              <label>المبلغ المستهدف للخزنة</label>
               <input type="number" id="reserveTarget" class="modal-input" placeholder="0" oninput="saveReserveSettings()">
             </div>
             <div class="form-field">
@@ -351,7 +351,7 @@
               <input type="number" id="reserveAutoPercent" class="modal-input" placeholder="0" min="0" max="100" oninput="saveReserveSettings()">
             </div>
             <div class="settings-row">
-              <span>تنبيه عند نقص الاحتياطي</span>
+              <span>تنبيه عند نقص الخزنة</span>
               <label class="switch"><input type="checkbox" id="reserveAlert" onchange="saveReserveSettings()"><span class="slider"></span></label>
             </div>
             <div id="reserveAlertMsg" style="display:none;font-size:11px;color:var(--out-stock);margin-top:8px;padding:8px;background:var(--out-stock-bg);border-radius:8px">
@@ -359,7 +359,7 @@
             </div>
           </div>
 
-          <!-- سجل عمليات الدرج الاحتياطي -->
+          <!-- سجل عمليات الخزنة -->
           <div class="section-title">سجل العمليات</div>
           <div id="reserveLogList"></div>
         </div>
@@ -488,7 +488,7 @@
           <div class="settings-card">
             <div class="settings-section-title">ℹ️ معلومات التطبيق</div>
             <div class="settings-row"><span>الاسم</span><span>إدارة وتوجيه المحل</span></div>
-            <div class="settings-row"><span>الإصدار</span><span>1.4.9</span></div>
+            <div class="settings-row"><span>الإصدار</span><span>1.4.10</span></div>
             <div class="settings-row"><span>قاعدة البيانات</span><span>SQLite v1</span></div>
           </div>
         </div>
@@ -647,7 +647,7 @@
 <!-- Modal فاتورة شراء -->
 <div class="modal-overlay hidden" id="purchaseModalOverlay">
   <div class="modal modal-wide">
-    <div class="modal-title">فاتورة شراء جديدة</div>
+    <div class="modal-title" id="purchaseModalTitle">فاتورة شراء جديدة</div>
     <div class="form-field"><label>المورد</label>
       <input type="text" id="purchaseSupplier" class="modal-input" placeholder="اكتب اسم المورد">
     </div>
@@ -759,6 +759,6 @@
   </div>
 </div>
 
-<script src="app.js?v=1.5.8"></script>
+<script src="app.js?v=1.5.9"></script>
 </body>
 </html>
