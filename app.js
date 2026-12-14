@@ -67,6 +67,7 @@ let SUPPLIERS = [];
 let PURCHASES = [];
 let MOVEMENTS = [];
 let SHOP = []; // رف المحل — اللي بيتسحب من المخزن بيظهر هنا (واحد لكل صنف)
+let BARRELS = []; // البراميل — قايمة مستقلة في صفحة المحل بتحكم كامل
 let nextMovementId = 1;
 let REVENUES = [];
 let EXPENSES = [];
@@ -261,6 +262,7 @@ function loadData() {
       SHOP = Object.keys(map).map(k => ({ itemId: Number(k), qty: map[k], lastDate: '', lastTime: '' }));
       if (SHOP.length) window.__shopMigrated = true;
     }
+    if (data.barrels) BARRELS = data.barrels;
     if (data.revenues) REVENUES = data.revenues;
     if (data.expenses) EXPENSES = data.expenses;
     if (data.sales) SALES = data.sales;
@@ -797,8 +799,7 @@ function renderShop() {
   if (!wrap) return;
   if (list.length === 0) {
     wrap.innerHTML = '<div class="shop-empty"><div style="font-size:52px;margin-bottom:12px">🏪</div>رف المحل فاضي دلوقتي<br><span style="font-size:13px">لما تسحب أي كمية من المخزن (➖ سحب) هتظهر هنا تلقائياً</span></div>';
-    return;
-  }
+  } else {
   // ترتيب: آخر سحب الأول
   list.sort((a, b) => {
     const da = (a.lastDate || '') + ' ' + (a.lastTime || '');
@@ -837,6 +838,50 @@ function renderShop() {
     </div>`;
   });
   wrap.innerHTML = html;
+  }
+
+  // ===== قسم البراميل (بيظهر دايماً حتى لو الرف فاضي) =====
+  const barrelsWrap = document.getElementById('barrelsList');
+  if (barrelsWrap) {
+    const totalBarrelQty = BARRELS.reduce((a, b) => a + (b.qty || 0), 0);
+    let bhtml = `<div class="barrel-section-head">
+      <div class="section-title" style="margin:0">🛢 البراميل (${BARRELS.length})${BARRELS.length ? ' — إجمالي: ' + fmtQty(totalBarrelQty) : ''}</div>
+      <button class="supplier-btn" style="color:#fff;background:var(--primary);border:none" onclick="openBarrelModal(null,'add')">➕ برميل جديد</button>
+    </div>`;
+    if (BARRELS.length === 0) {
+      bhtml += '<div class="shop-empty" style="padding:28px">مفيش براميل لسه<br><span style="font-size:13px">دوس "➕ برميل جديد" وأضف أول برميل</span></div>';
+    } else {
+      // ترتيب: آخر تزويد الأول
+      BARRELS.slice().sort((a, b) => {
+        const da = (a.lastDate || '') + ' ' + (a.lastTime || '');
+        const db = (b.lastDate || '') + ' ' + (b.lastTime || '');
+        if (da !== db) return db.localeCompare(da);
+        return b.id - a.id;
+      }).forEach(b => {
+        bhtml += `<div class="shop-card barrel-card">
+          <div class="shop-card-head">
+            <div class="barrel-icon">🛢</div>
+            <div class="shop-card-info">
+              <div class="shop-item-name">${b.name}</div>
+              ${b.unit ? `<div class="shop-item-cat">الوحدة: ${b.unit}</div>` : ''}
+              ${b.created ? `<div class="shop-item-cat">أُضيف: ${b.created}</div>` : ''}
+            </div>
+            <div class="shop-qty-box">
+              <div class="shop-qty">${fmtQty(b.qty)}</div>
+              <div class="shop-qty-unit">${b.unit || 'كمية'} موجودة</div>
+            </div>
+          </div>
+          ${b.lastDate ? `<div class="shop-card-time">آخر تزويد: 📅 ${b.lastDate}${b.lastTime ? ' — 🕐 ' + b.lastTime : ''}</div>` : ''}
+          <div class="shop-card-actions">
+            <button class="action-btn add" onclick="openBarrelModal(${b.id},'refill')">➕ تزويد</button>
+            <button class="action-btn qty" onclick="openBarrelModal(${b.id},'edit')">✎ تعديل</button>
+            <button class="action-btn sub" onclick="barrelDelete(${b.id})">🗑 حذف</button>
+          </div>
+        </div>`;
+      });
+    }
+    barrelsWrap.innerHTML = bhtml;
+  }
 }
 
 function shopSell(id) {
@@ -891,6 +936,88 @@ function shopDeleteEntry(id) {
   if (!confirm('حذف ' + item.name + ' من صفحة المحل؟\n(الكمية مش هترجع للمخزن)')) return;
   SHOP = SHOP.filter(s => s.itemId !== id);
   showToast('تم الحذف من المحل');
+  saveData();
+  renderShop();
+}
+
+// ===== البراميل — قايمة في صفحة المحل بتحكم كامل (تزويد / تعديل / حذف) =====
+let editingBarrelId = null;
+let barrelMode = 'add'; // add | edit | refill
+
+function openBarrelModal(id, mode) {
+  editingBarrelId = id || null;
+  barrelMode = mode || 'add';
+  const title = document.getElementById('barrelModalTitle');
+  const nameWrap = document.getElementById('barrelNameWrap');
+  const unitWrap = document.getElementById('barrelUnitWrap');
+  const qtyLabel = document.getElementById('barrelQtyLabel');
+  const b = editingBarrelId ? BARRELS.find(x => x.id === editingBarrelId) : null;
+  if (barrelMode === 'add') {
+    title.textContent = '🛢 برميل جديد';
+    nameWrap.style.display = 'block'; unitWrap.style.display = 'block';
+    qtyLabel.textContent = 'الكمية الحالية';
+    document.getElementById('barrelName').value = '';
+    document.getElementById('barrelQty').value = '';
+    document.getElementById('barrelUnit').value = '';
+  } else if (barrelMode === 'edit') {
+    if (!b) return;
+    title.textContent = '✎ تعديل برميل: ' + b.name;
+    nameWrap.style.display = 'block'; unitWrap.style.display = 'block';
+    qtyLabel.textContent = 'الكمية';
+    document.getElementById('barrelName').value = b.name;
+    document.getElementById('barrelQty').value = b.qty;
+    document.getElementById('barrelUnit').value = b.unit || '';
+  } else {
+    // تزويد برميل — كمية بس
+    if (!b) return;
+    title.textContent = '➕ تزويد برميل: ' + b.name + ' (الموجود: ' + fmtQty(b.qty) + ' ' + (b.unit || '') + ')';
+    nameWrap.style.display = 'none'; unitWrap.style.display = 'none';
+    qtyLabel.textContent = 'الكمية المضافة';
+    document.getElementById('barrelQty').value = '';
+  }
+  document.getElementById('barrelModalOverlay').classList.remove('hidden');
+  setTimeout(() => { try { document.getElementById(barrelMode === 'refill' ? 'barrelQty' : 'barrelName').focus(); } catch (e) {} }, 100);
+}
+function closeBarrelModal() {
+  document.getElementById('barrelModalOverlay').classList.add('hidden');
+  editingBarrelId = null;
+}
+function confirmBarrel() {
+  const name = (document.getElementById('barrelName').value || '').trim();
+  const qty = parseFloat(document.getElementById('barrelQty').value);
+  const unit = (document.getElementById('barrelUnit').value || '').trim();
+  if (barrelMode === 'add' || barrelMode === 'edit') {
+    if (!name) { showToast('أدخل اسم البرميل'); return; }
+    if (isNaN(qty) || qty < 0) { showToast('أدخل كمية صحيحة'); return; }
+  } else {
+    if (isNaN(qty) || qty <= 0) { showToast('أدخل كمية صحيحة'); return; }
+  }
+  if (barrelMode === 'add') {
+    BARRELS.push({ id: Date.now(), name: name, qty: qty, unit: unit, lastDate: nowDateStr(), lastTime: nowTimeStr(), created: nowDateStr() });
+    showToast('تمت إضافة البرميل: ' + name);
+  } else if (barrelMode === 'edit') {
+    const b = BARRELS.find(x => x.id === editingBarrelId);
+    if (!b) { closeBarrelModal(); return; }
+    b.name = name; b.qty = qty; b.unit = unit;
+    showToast('تم تعديل البرميل');
+  } else {
+    const b = BARRELS.find(x => x.id === editingBarrelId);
+    if (!b) { closeBarrelModal(); return; }
+    b.qty += qty;
+    b.lastDate = nowDateStr();
+    b.lastTime = nowTimeStr();
+    showToast('تم تزويد ' + b.name + ': ' + fmtQty(qty) + ' ' + (b.unit || '') + ' — الموجود دلوقتي: ' + fmtQty(b.qty));
+  }
+  saveData();
+  closeBarrelModal();
+  renderShop();
+}
+function barrelDelete(id) {
+  const b = BARRELS.find(x => x.id === id);
+  if (!b) return;
+  if (!confirm('حذف برميل: ' + b.name + '؟')) return;
+  BARRELS = BARRELS.filter(x => x.id !== id);
+  showToast('تم حذف البرميل');
   saveData();
   renderShop();
 }
@@ -1669,13 +1796,19 @@ function confirmPayment() {
   const s = SUPPLIERS.find(x => x.id === paymentSupplierId);
   if (!s) return;
   const amount = parseFloat(document.getElementById('paymentAmount').value);
+  const notes = (document.getElementById('paymentNotes').value || '').trim();
   if (isNaN(amount) || amount <= 0) { showToast('أدخل مبلغاً صحيحاً'); return; }
   if (amount > s.balance) { showToast('المبلغ أكبر من الدين المتبقي (' + fmtMoney(s.balance) + ')'); return; }
   s.totalPaid += amount;
   s.balance = s.totalDue - s.totalPaid;
+  // سجل دفعات المورد (عشان يفضل فيه تاريخ للدفعات)
+  if (!Array.isArray(s.payments)) s.payments = [];
+  s.payments.unshift({ amount: amount, date: nowDateStr(), time: nowTimeStr(), notes: notes });
+  // مصروف في حسابات النهاردة → الدفعة بتتخصم من الدرج الأساسي (صافي إيرادات − مصروفات اليوم)
+  EXPENSES.push({ id: Date.now(), amount: amount, category: 'purchase', desc: 'دفعة مورد: ' + s.name + (notes ? ' — ' + notes : ''), date: nowDateStr(), time: nowTimeStr() });
   saveData();
-  showToast('تم تسجيل الدفعة: ' + fmtMoney(amount) + ' - المتبقي: ' + fmtMoney(s.balance));
-  closePaymentModal(); renderSuppliers();
+  showToast('تم تسجيل الدفعة: ' + fmtMoney(amount) + ' — اتخصمت من الدرج الأساسي — المتبقي: ' + fmtMoney(s.balance));
+  closePaymentModal(); renderSuppliers(); renderAccounts(); renderDashboard();
 }
 
 // ===== إضافة دين للمورد (اللي بنتعامل معاه أجل) =====
@@ -2204,6 +2337,7 @@ function exportJSON() {
     purchases: PURCHASES,
     movements: MOVEMENTS,
     shop: SHOP,
+    barrels: BARRELS,
     revenues: REVENUES,
     expenses: EXPENSES,
     sales: SALES,
@@ -2231,6 +2365,7 @@ function handleImportFile(event) {
       if (data.movements) MOVEMENTS = data.movements;
       if (data.shop) SHOP = data.shop;
       else SHOP = []; // نسخة قديمة بدون رف محل → نبنيه من الحركات بعدين
+      if (data.barrels) BARRELS = data.barrels;
       if (data.revenues) REVENUES = data.revenues;
       if (data.expenses) EXPENSES = data.expenses;
       if (data.sales) SALES = data.sales;
@@ -2622,6 +2757,7 @@ function buildDataPayload() {
     purchases: PURCHASES,
     movements: MOVEMENTS,
     shop: SHOP,
+    barrels: BARRELS,
     revenues: REVENUES,
     expenses: EXPENSES,
     sales: SALES,

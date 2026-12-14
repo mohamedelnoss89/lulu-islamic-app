@@ -1029,3 +1029,29 @@ a.pf-value:active { color: var(--primary); }
   color: rgba(255, 255, 255, 0.7);
   font-size: 13px;
 }
+
+/* ===== البراميل ===== */
+.barrel-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding-top: 14px;
+  border-top: 2px solid var(--surface-variant);
+}
+.barrel-section-head .supplier-btn { padding: 8px 14px; border-radius: 10px; font-weight: 700; white-space: nowrap; }
+.barrel-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: var(--surface-variant);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  flex-shrink: 0;
+}
+.barrel-card .shop-qty-box { background: var(--low-stock-bg); }
+.barrel-card .shop-qty { color: var(--low-stock); }
+.barrel-card .shop-qty-unit { color: var(--low-stock); }
