@@ -437,6 +437,7 @@ function showScreen(name) {
   if (name === 'dashboard') renderDashboard();
   if (name === 'inventory') renderInventory();
   if (name === 'shop') renderShop();
+  if (name === 'barrels') renderBarrels();
   if (name === 'restock') renderRestock();
   if (name === 'accounts') renderAccounts();
   if (name === 'suppliers') renderSuppliers();
@@ -791,10 +792,25 @@ function renderShop() {
   const summary = document.getElementById('shopSummary');
   if (summary) summary.innerHTML = `
     <div class="shop-sum-card">
-      <div class="shop-sum-cell"><div class="shop-sum-num">${list.length}</div><div class="shop-sum-label">صنف على رف المحل</div></div>
-      <div class="shop-sum-cell"><div class="shop-sum-num">${fmtQty(totalQty)}</div><div class="shop-sum-label">إجمالي الكميات</div></div>
-      <div class="shop-sum-cell"><div class="shop-sum-num">${ITEMS.length}</div><div class="shop-sum-label">أصناف المخزن</div></div>
+      <div class="shop-sum-cell"><div class="shop-sum-icon">🏷</div><div class="shop-sum-num">${list.length}</div><div class="shop-sum-label">أصناف على الرف</div></div>
+      <div class="shop-sum-cell"><div class="shop-sum-icon">📦</div><div class="shop-sum-num">${fmtQty(totalQty)}</div><div class="shop-sum-label">إجمالي الكميات</div></div>
+      <div class="shop-sum-cell"><div class="shop-sum-icon">🏪</div><div class="shop-sum-num">${ITEMS.length}</div><div class="shop-sum-label">أصناف المخزن</div></div>
     </div>`;
+  // زرار الدخول لصفحة البراميل
+  const entry = document.getElementById('barrelsEntry');
+  if (entry) {
+    const tb = BARRELS.reduce((a, b) => a + (b.qty || 0), 0);
+    entry.innerHTML = `<button class="barrel-entry-card" onclick="showScreen('barrels')">
+      <div class="barrel-entry-right">
+        <div class="barrel-entry-icon">🛢</div>
+        <div class="barrel-entry-txt">
+          <div class="barrel-entry-title">البراميل</div>
+          <div class="barrel-entry-sub">${BARRELS.length ? BARRELS.length + ' برميل — إجمالي الكمية: ' + fmtQty(tb) : 'لسه مفيش براميل — دوس هنا وأضف أول برميل'}</div>
+        </div>
+      </div>
+      <span class="barrel-entry-arrow">‹</span>
+    </button>`;
+  }
   const wrap = document.getElementById('shopList');
   if (!wrap) return;
   if (list.length === 0) {
@@ -839,49 +855,55 @@ function renderShop() {
   });
   wrap.innerHTML = html;
   }
+}
 
-  // ===== قسم البراميل (بيظهر دايماً حتى لو الرف فاضي) =====
-  const barrelsWrap = document.getElementById('barrelsList');
-  if (barrelsWrap) {
+// ===== صفحة البراميل المستقلة =====
+function renderBarrels() {
+  const sum = document.getElementById('barrelsSummary');
+  if (sum) {
     const totalBarrelQty = BARRELS.reduce((a, b) => a + (b.qty || 0), 0);
-    let bhtml = `<div class="barrel-section-head">
-      <div class="section-title" style="margin:0">🛢 البراميل (${BARRELS.length})${BARRELS.length ? ' — إجمالي: ' + fmtQty(totalBarrelQty) : ''}</div>
-      <button class="supplier-btn" style="color:#fff;background:var(--primary);border:none" onclick="openBarrelModal(null,'add')">➕ برميل جديد</button>
-    </div>`;
-    if (BARRELS.length === 0) {
-      bhtml += '<div class="shop-empty" style="padding:28px">مفيش براميل لسه<br><span style="font-size:13px">دوس "➕ برميل جديد" وأضف أول برميل</span></div>';
-    } else {
-      // ترتيب: آخر تزويد الأول
-      BARRELS.slice().sort((a, b) => {
-        const da = (a.lastDate || '') + ' ' + (a.lastTime || '');
-        const db = (b.lastDate || '') + ' ' + (b.lastTime || '');
-        if (da !== db) return db.localeCompare(da);
-        return b.id - a.id;
-      }).forEach(b => {
-        bhtml += `<div class="shop-card barrel-card">
-          <div class="shop-card-head">
-            <div class="barrel-icon">🛢</div>
-            <div class="shop-card-info">
-              <div class="shop-item-name">${b.name}</div>
-              ${b.unit ? `<div class="shop-item-cat">الوحدة: ${b.unit}</div>` : ''}
-              ${b.created ? `<div class="shop-item-cat">أُضيف: ${b.created}</div>` : ''}
-            </div>
-            <div class="shop-qty-box">
-              <div class="shop-qty">${fmtQty(b.qty)}</div>
-              <div class="shop-qty-unit">${b.unit || 'كمية'} موجودة</div>
-            </div>
-          </div>
-          ${b.lastDate ? `<div class="shop-card-time">آخر تزويد: 📅 ${b.lastDate}${b.lastTime ? ' — 🕐 ' + b.lastTime : ''}</div>` : ''}
-          <div class="shop-card-actions">
-            <button class="action-btn add" onclick="openBarrelModal(${b.id},'refill')">➕ تزويد</button>
-            <button class="action-btn qty" onclick="openBarrelModal(${b.id},'edit')">✎ تعديل</button>
-            <button class="action-btn sub" onclick="barrelDelete(${b.id})">🗑 حذف</button>
-          </div>
-        </div>`;
-      });
-    }
-    barrelsWrap.innerHTML = bhtml;
+    sum.innerHTML = `
+      <div class="shop-sum-card barrel-sum">
+        <div class="shop-sum-cell"><div class="shop-sum-icon">🛢</div><div class="shop-sum-num">${BARRELS.length}</div><div class="shop-sum-label">عدد البراميل</div></div>
+        <div class="shop-sum-cell"><div class="shop-sum-icon">📦</div><div class="shop-sum-num">${fmtQty(totalBarrelQty)}</div><div class="shop-sum-label">إجمالي الكميات</div></div>
+      </div>`;
   }
+  const wrap = document.getElementById('barrelsList');
+  if (!wrap) return;
+  if (BARRELS.length === 0) {
+    wrap.innerHTML = '<div class="shop-empty"><div style="font-size:52px;margin-bottom:12px">🛢</div>لسه مفيش براميل<br><span style="font-size:13px">دوس زرار ➕ اللي تحت وأضف أول برميل</span></div>';
+    return;
+  }
+  // ترتيب: آخر تزويد الأول
+  let bhtml = '';
+  BARRELS.slice().sort((a, b) => {
+    const da = (a.lastDate || '') + ' ' + (a.lastTime || '');
+    const db = (b.lastDate || '') + ' ' + (b.lastTime || '');
+    if (da !== db) return db.localeCompare(da);
+    return b.id - a.id;
+  }).forEach(b => {
+    bhtml += `<div class="shop-card barrel-card">
+      <div class="shop-card-head">
+        <div class="barrel-icon">🛢</div>
+        <div class="shop-card-info">
+          <div class="shop-item-name">${b.name}</div>
+          ${b.unit ? `<div class="shop-item-cat">الوحدة: ${b.unit}</div>` : ''}
+          ${b.created ? `<div class="shop-item-cat">أُضيف: ${b.created}</div>` : ''}
+        </div>
+        <div class="shop-qty-box">
+          <div class="shop-qty">${fmtQty(b.qty)}</div>
+          <div class="shop-qty-unit">${b.unit || 'كمية'} موجودة</div>
+        </div>
+      </div>
+      ${b.lastDate ? `<div class="shop-card-time">آخر تزويد: 📅 ${b.lastDate}${b.lastTime ? ' — 🕐 ' + b.lastTime : ''}</div>` : ''}
+      <div class="shop-card-actions">
+        <button class="action-btn add" onclick="openBarrelModal(${b.id},'refill')">➕ تزويد</button>
+        <button class="action-btn qty" onclick="openBarrelModal(${b.id},'edit')">✎ تعديل</button>
+        <button class="action-btn sub" onclick="barrelDelete(${b.id})">🗑 حذف</button>
+      </div>
+    </div>`;
+  });
+  wrap.innerHTML = bhtml;
 }
 
 function shopSell(id) {
@@ -1010,7 +1032,7 @@ function confirmBarrel() {
   }
   saveData();
   closeBarrelModal();
-  renderShop();
+  renderBarrels();
 }
 function barrelDelete(id) {
   const b = BARRELS.find(x => x.id === id);
@@ -1019,7 +1041,7 @@ function barrelDelete(id) {
   BARRELS = BARRELS.filter(x => x.id !== id);
   showToast('تم حذف البرميل');
   saveData();
-  renderShop();
+  renderBarrels();
 }
 
 // ===== تكبير صورة الصنف على الشاشة =====
